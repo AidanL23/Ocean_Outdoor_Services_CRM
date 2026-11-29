@@ -5,6 +5,7 @@ import { Input, Select } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MONTH_NAMES } from "@/lib/agreements/constants";
+import { moneyInputValue } from "@/lib/agreements/input";
 import type { ListFormState } from "./actions";
 
 type ListAction = (prev: ListFormState, formData: FormData) => Promise<ListFormState>;
@@ -23,6 +24,8 @@ type ServiceType = {
 };
 
 type ServiceTask = { id: string; name: string; sort_order: number; active: boolean };
+
+type ExtraService = ServiceTask & { default_price: number | null };
 
 const initialState: ListFormState = { error: null, saved: false };
 
@@ -83,6 +86,7 @@ function ActiveCheckbox({ checked }: { checked: boolean }) {
 
 const TYPE_COLUMNS = "grid-cols-[1fr_5.5rem_5.5rem_4.5rem_5rem_auto]";
 const TASK_COLUMNS = "grid-cols-[1fr_4.5rem_5rem_auto]";
+const EXTRA_COLUMNS = "grid-cols-[1fr_7rem_4.5rem_5rem_auto]";
 
 function Header({ columns, labels }: { columns: string; labels: string[] }) {
   return (
@@ -187,6 +191,64 @@ export function ServiceTasksList({ tasks, saveAction }: { tasks: ServiceTask[]; 
         {(typed) => (
           <>
             <Input name="name" placeholder="New task" defaultValue={typed?.name} required aria-label="New task" />
+            <Input
+              name="sort_order"
+              type="number"
+              min={0}
+              step={1}
+              placeholder="Last"
+              defaultValue={typed?.sort_order}
+              aria-label="Order"
+            />
+            <input type="hidden" name="active" value="on" />
+            <span />
+          </>
+        )}
+      </RowForm>
+    </div>
+  );
+}
+
+export function ExtraServicesList({ extras, saveAction }: { extras: ExtraService[]; saveAction: SaveAction }) {
+  return (
+    <div className="text-sm">
+      <Header columns={EXTRA_COLUMNS} labels={["Name", "Default price ($)", "Order", "", ""]} />
+      {extras.map((e) => (
+        <RowForm key={e.id} action={saveAction.bind(null, e.id)} columns={EXTRA_COLUMNS} muted={!e.active} submitLabel="Save">
+          {(typed) => (
+            <>
+              <Input name="name" defaultValue={typed?.name ?? e.name} required aria-label="Name" />
+              <Input
+                name="default_price"
+                inputMode="decimal"
+                placeholder="None"
+                defaultValue={typed?.default_price ?? (e.default_price === null ? "" : moneyInputValue(e.default_price))}
+                aria-label="Default price"
+              />
+              <Input
+                name="sort_order"
+                type="number"
+                min={0}
+                step={1}
+                defaultValue={typed?.sort_order ?? e.sort_order}
+                aria-label="Order"
+              />
+              <ActiveCheckbox checked={typed ? typed.active === "on" : e.active} />
+            </>
+          )}
+        </RowForm>
+      ))}
+      <RowForm action={saveAction.bind(null, null)} columns={EXTRA_COLUMNS} submitLabel="Add">
+        {(typed) => (
+          <>
+            <Input name="name" placeholder="New extra" defaultValue={typed?.name} required aria-label="New extra" />
+            <Input
+              name="default_price"
+              inputMode="decimal"
+              placeholder="None"
+              defaultValue={typed?.default_price}
+              aria-label="Default price"
+            />
             <Input
               name="sort_order"
               type="number"

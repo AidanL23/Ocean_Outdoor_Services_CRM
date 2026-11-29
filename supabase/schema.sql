@@ -1,9 +1,10 @@
 -- robbie_CRM schema, reconstructed from information_schema and pg_constraint
 -- exports of the live Supabase project. Structure only, no data.
--- Current as of supabase/migrations/003_service_agreements.sql. Every migration is
+-- Current as of supabase/migrations/004_visits_and_extras.sql. Every migration is
 -- safe to re-run, so a database built from this file can still have them all applied.
 -- Not captured: RLS settings, functions and triggers (app uses the service-role key).
--- The save_service_agreement() function is defined in migration 003.
+-- save_service_agreement() is defined in migration 003 and replaced in 004; 004 also adds
+-- the trigger that moves a visit's extras with it (agreement_visits_moved).
 
 create table public.clients (
   id uuid primary key default gen_random_uuid(),
@@ -191,5 +192,39 @@ create table public.agreement_visits (
   price numeric(10, 2) not null
     constraint agreement_visits_price_check check (price >= 0),
   created_at timestamptz not null default now(),
+  status text not null default 'planned'
+    constraint agreement_visits_status_check check (status in ('planned', 'done', 'skipped')),
+  notes text,
   constraint agreement_visits_agreement_date_key unique (agreement_id, visit_date)
 );
+-- ^ status and notes as of supabase/migrations/004_visits_and_extras.sql
+
+create table public.extra_services (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  default_price numeric(10, 2),
+  sort_order integer not null default 0,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  constraint extra_services_name_check check (btrim(name) <> ''),
+  constraint extra_services_price_check check (default_price is null or default_price >= 0)
+);
+
+create unique index extra_services_name_key on public.extra_services (lower(btrim(name)));
+
+create table public.agreement_extras (
+  id uuid primary key default gen_random_uuid(),
+  agreement_id uuid not null references public.service_agreements (id) on delete cascade,
+  visit_id uuid references public.agreement_visits (id) on delete set null,
+  extra_date date not null,
+  description text not null,
+  price numeric(10, 2) not null,
+  notes text,
+  created_at timestamptz not null default now(),
+  constraint agreement_extras_description_check check (btrim(description) <> ''),
+  constraint agreement_extras_price_check check (price >= 0)
+);
+
+create index agreement_extras_agreement_id_idx on public.agreement_extras (agreement_id);
+create index agreement_extras_visit_id_idx on public.agreement_extras (visit_id);
+-- ^ extra_services and agreement_extras as of supabase/migrations/004_visits_and_extras.sql

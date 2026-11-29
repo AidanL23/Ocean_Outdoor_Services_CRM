@@ -8,7 +8,12 @@ import {
   statusAfterSave,
   type AgreementStatus,
   type SaveIntent,
+  type VisitStatus,
 } from "@/lib/agreements/constants";
+import { formatDate, priceForDate, type RecordedVisit } from "@/lib/agreements/schedule";
+import { checkVisitStatus, parseExtraForm, parseVisitForm, type Term } from "@/lib/agreements/visits";
+import { calendarDate } from "@/lib/contact/last-contact";
+import { APP_TIME_ZONE } from "@/lib/time-zone";
 import {
   agreedPrice,
   agreementToInput,
@@ -66,6 +71,31 @@ async function writeAgreement(
   return { id: data };
 }
 
+/**
+ * What a save must respect: the visits marked done or skipped (always kept) and the
+ * extras (their dates must stay within the agreement's).
+ */
+async function loadRecords(
+  agreementId: string
+): Promise<
+  { visits: RecordedVisit[]; extras: { date: string; description: string }[] } | { error: string }
+> {
+  const [visitsRes, extrasRes] = await Promise.all([
+    supabase
+      .from("agreement_visits")
+      .select("visit_date, price")
+      .eq("agreement_id", agreementId)
+      .neq("status", "planned" satisfies VisitStatus),
+    supabase.from("agreement_extras").select("extra_date, description").eq("agreement_id", agreementId),
+  ]);
+  if (visitsRes.error) return { error: visitsRes.error.message };
+  if (extrasRes.error) return { error: extrasRes.error.message };
+  return {
+    visits: visitsRes.data.map((v) => ({ date: v.visit_date, price: Number(v.price) })),
+    extras: extrasRes.data.map((e) => ({ date: e.extra_date, description: e.description })),
+  };
+}
+
 function revalidateAgreement(clientId: string, agreementId: string) {
   revalidatePath("/clients");
   revalidatePath(`/clients/${clientId}`);
@@ -86,11 +116,8 @@ export async function saveAgreement(
 ): Promise<SaveAgreementResult> {
   if (!SAVE_INTENTS.includes(intent)) return { errors: ["Unknown save action."] };
 
-  const parsed = validateAgreement(input);
-  if (!parsed.ok) return { errors: parsed.errors };
-  let value = parsed.value;
-
   let current: AgreementStatus | null = null;
+  let value: ValidAgreement;
   if (agreementId) {
     const { data, error } = await supabase
       .from("service_agreements")
@@ -101,8 +128,17 @@ export async function saveAgreement(
     if (!data) return { errors: ["This agreement no longer exists."] };
     clientId = data.client_id; // never moves to another client
     current = isAgreementStatus(data.status) ? data.status : "draft";
-    value = keepAgreedPrice(value, agreedPrice(data), recalculatePrice === true);
+
+    // Visits marked done or skipped stay, whatever the form sent (it may be out of date).
+    const recorded = await loadRecords(agreementId);
+    if ("error" in recorded) return { errors: [recorded.error] };
+    const parsed = validateAgreement(input, recorded.visits, recorded.extras);
+    if (!parsed.ok) return { errors: parsed.errors };
+    value = keepAgreedPrice(parsed.value, agreedPrice(data), recalculatePrice === true);
   } else {
+    const parsed = validateAgreement(input);
+    if (!parsed.ok) return { errors: parsed.errors };
+    value = parsed.value;
     const { data, error } = await supabase.from("clients").select("id").eq("id", clientId).maybeSingle();
     if (error) return { errors: [error.message] };
     if (!data) return { errors: ["This client no longer exists."] };
@@ -178,4 +214,212 @@ export async function renewAgreement(agreementId: string) {
   revalidateAgreement(agreement.client_id, saved.id);
   revalidatePath(`/agreements/${agreementId}`);
   redirect(`/agreements/${saved.id}/edit`);
+}
+
+// --- Visits and extras (Phase 3b) ---------------------------------------------------
+// Recorded on active and ended agreements; a draft's visits are only planned, and are
+// changed on its edit page. None of this changes the agreement's monthly price.
+
+export type VisitFormState = { error: string | null; saved: boolean };
+
+type AgreementForVisits = {
+  id: string;
+  client_id: string;
+  term: Term;
+  /** On call: the agreement's per-visit price. */
+  price_per_visit: number | null;
+};
+
+async function agreementForVisits(
+  agreementId: string
+): Promise<{ agreement: AgreementForVisits } | { error: string }> {
+  const { data, error } = await supabase
+    .from("service_agreements")
+    .select("id, client_id, status, start_date, end_date, price_per_visit")
+    .eq("id", agreementId)
+    .maybeSingle();
+  if (error) return { error: error.message };
+  if (!data) return { error: "This agreement no longer exists." };
+  if (data.status === ("draft" satisfies AgreementStatus)) {
+    return { error: "This agreement is a draft. Activate it before recording visits and extras." };
+  }
+  return {
+    agreement: {
+      id: data.id,
+      client_id: data.client_id,
+      term: { startDate: data.start_date, endDate: data.end_date },
+      price_per_visit: data.price_per_visit === null ? null : Number(data.price_per_visit),
+    },
+  };
+}
+
+/** A visit with its agreement, which must not be a draft. */
+async function visitWithAgreement(visitId: string) {
+  const { data, error } = await supabase
+    .from("agreement_visits")
+    .select("id, agreement_id, visit_date, status")
+    .eq("id", visitId)
+    .maybeSingle();
+  if (error) return { error: error.message };
+  if (!data) return { error: "This visit no longer exists. Reload the page." };
+  const found = await agreementForVisits(data.agreement_id);
+  if ("error" in found) return found;
+  return { visit: data, agreement: found.agreement };
+}
+
+/** Postgres unique violation on (agreement_id, visit_date). */
+function visitSaveError(error: { code?: string; message: string }, date: string): string {
+  return error.code === "23505" ? `There's already a visit on ${date}.` : error.message;
+}
+
+const today = () => calendarDate(new Date(), APP_TIME_ZONE);
+const failed = (error: string): VisitFormState => ({ error, saved: false });
+const SAVED: VisitFormState = { error: null, saved: true };
+
+/** Marks a visit done or skipped, or back to planned. The status comes from the button pressed. */
+export async function setVisitStatus(
+  visitId: string,
+  _prev: VisitFormState,
+  formData: FormData
+): Promise<VisitFormState> {
+  const found = await visitWithAgreement(visitId);
+  if ("error" in found) return failed(found.error);
+  const status = checkVisitStatus(formData.get("status"), found.visit.visit_date, today());
+  if (!status.ok) return failed(status.error);
+
+  const { error } = await supabase.from("agreement_visits").update({ status: status.value }).eq("id", visitId);
+  if (error) return failed(error.message);
+  revalidatePath(`/agreements/${found.agreement.id}`);
+  return SAVED;
+}
+
+/** Changes a visit's date (weather) and notes. Its extras move with it. */
+export async function updateVisit(
+  visitId: string,
+  _prev: VisitFormState,
+  formData: FormData
+): Promise<VisitFormState> {
+  const found = await visitWithAgreement(visitId);
+  if ("error" in found) return failed(found.error);
+  const parsed = parseVisitForm(formData, found.agreement.term);
+  if (!parsed.ok) return failed(parsed.error);
+  // A visit already marked done can't move to a day that hasn't come yet.
+  const status = checkVisitStatus(found.visit.status, parsed.value.visit_date, today());
+  if (!status.ok) return failed(status.error);
+
+  const { error } = await supabase.from("agreement_visits").update(parsed.value).eq("id", visitId);
+  if (error) return failed(visitSaveError(error, formatDate(parsed.value.visit_date)));
+  revalidatePath(`/agreements/${found.agreement.id}`);
+  return SAVED;
+}
+
+/**
+ * Adds a one-off visit (e.g. an on-call visit). Priced like the schedule part that
+ * covers its date, or at the on-call price; the monthly price doesn't change.
+ */
+export async function addVisit(
+  agreementId: string,
+  _prev: VisitFormState,
+  formData: FormData
+): Promise<VisitFormState> {
+  const found = await agreementForVisits(agreementId);
+  if ("error" in found) return failed(found.error);
+  const { agreement } = found;
+  const parsed = parseVisitForm(formData, agreement.term);
+  if (!parsed.ok) return failed(parsed.error);
+
+  const { data: parts, error: partsError } = await supabase
+    .from("agreement_schedule_parts")
+    .select("start_date, end_date, interval_weeks, price_per_visit")
+    .eq("agreement_id", agreementId)
+    .order("sort_order");
+  if (partsError) return failed(partsError.message);
+  const price =
+    parts.length === 0
+      ? (agreement.price_per_visit ?? 0)
+      : priceForDate(
+          parsed.value.visit_date,
+          parts.map((p) => ({
+            startDate: p.start_date,
+            endDate: p.end_date,
+            intervalWeeks: p.interval_weeks,
+            pricePerVisit: Number(p.price_per_visit),
+          }))
+        );
+
+  const { error } = await supabase
+    .from("agreement_visits")
+    .insert({ agreement_id: agreementId, ...parsed.value, price, schedule_part_id: null });
+  if (error) return failed(visitSaveError(error, formatDate(parsed.value.visit_date)));
+  revalidatePath(`/agreements/${agreementId}`);
+  return SAVED;
+}
+
+/** Removes a planned visit. Its extras stay on the agreement. Done or skipped visits are kept. */
+export async function removeVisit(visitId: string) {
+  const found = await visitWithAgreement(visitId);
+  if ("error" in found) throw new Error(found.error);
+  if (found.visit.status !== ("planned" satisfies VisitStatus)) {
+    throw new Error("Only planned visits can be removed. Set it back to planned first.");
+  }
+  const { error } = await supabase
+    .from("agreement_visits")
+    .delete()
+    .eq("id", visitId)
+    .eq("status", "planned" satisfies VisitStatus);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/agreements/${found.agreement.id}`);
+}
+
+/**
+ * Adds an extra (hedge trimming, pet waste fee) at a visit (visitId) or straight to the
+ * agreement with its own date. Billed on top of the agreement; its price doesn't change.
+ */
+export async function addExtra(
+  agreementId: string,
+  visitId: string | null,
+  _prev: VisitFormState,
+  formData: FormData
+): Promise<VisitFormState> {
+  const found = await agreementForVisits(agreementId);
+  if ("error" in found) return failed(found.error);
+  const parsed = parseExtraForm(formData, visitId ? null : found.agreement.term);
+  if (!parsed.ok) return failed(parsed.error);
+
+  let extraDate = parsed.value.extra_date;
+  if (visitId) {
+    const { data, error } = await supabase
+      .from("agreement_visits")
+      .select("visit_date")
+      .eq("id", visitId)
+      .eq("agreement_id", agreementId)
+      .maybeSingle();
+    if (error) return failed(error.message);
+    if (!data) return failed("This visit no longer exists. Reload the page.");
+    extraDate = data.visit_date;
+  }
+  if (!extraDate) return failed("Enter a date.");
+
+  const { error } = await supabase.from("agreement_extras").insert({
+    agreement_id: agreementId,
+    visit_id: visitId,
+    extra_date: extraDate,
+    description: parsed.value.description,
+    price: parsed.value.price,
+    notes: parsed.value.notes,
+  });
+  if (error) return failed(error.message);
+  revalidatePath(`/agreements/${agreementId}`);
+  return SAVED;
+}
+
+export async function removeExtra(extraId: string) {
+  const { data, error } = await supabase
+    .from("agreement_extras")
+    .delete()
+    .eq("id", extraId)
+    .select("agreement_id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) revalidatePath(`/agreements/${data.agreement_id}`);
 }

@@ -117,6 +117,30 @@ export function applyDateChanges(
   return sortVisits(visits);
 }
 
+/** A visit marked done or skipped, at the price it was saved with. */
+export type RecordedVisit = { date: string; price: number };
+
+/**
+ * Visits marked done or skipped are a record of what happened, so they stay whatever
+ * the schedule now says, at their saved price. One on a scheduled date keeps that
+ * date's part; any other is kept as a date added by hand.
+ */
+export function keepRecordedVisits(
+  visits: readonly PlannedVisit[],
+  recorded: readonly RecordedVisit[]
+): PlannedVisit[] {
+  const byDate = new Map(recorded.map((r) => [r.date, r]));
+  const kept = visits.map((v) => {
+    const r = byDate.get(v.date);
+    return r ? { ...v, price: r.price } : v;
+  });
+  const taken = new Set(visits.map((v) => v.date));
+  for (const r of byDate.values()) {
+    if (!taken.has(r.date)) kept.push({ date: r.date, price: r.price, partIndex: null });
+  }
+  return sortVisits(kept);
+}
+
 /** The manual changes that turn the generated dates into the saved ones. */
 export function diffDateChanges(
   generatedDates: readonly string[],

@@ -36,7 +36,7 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 ## Domain terms
 
 - **Projects:** one-off work, numbered `P####` (the estimate and invoice for a project share its number). The code and database currently call these `jobs`; the on-screen rename to "Projects" is planned in the change brief.
-- **Maintenance agreements:** recurring work (lawn care, leaf cleanup, etc.) with schedule parts, planned visits and a monthly or per-visit price. The maintenance "estimate" is a contract generated from the agreement. Maintenance invoices are numbered `M#####`.
+- **Maintenance agreements:** recurring work (lawn care, leaf cleanup, etc.) with schedule parts, planned visits and a monthly or per-visit price. Visits are marked done or skipped (a recorded visit is never dropped by a schedule edit); **extras** (hedge trimming, pet waste fee) are logged on top without changing the price. The maintenance "estimate" is a contract generated from the agreement. Maintenance invoices are numbered `M#####`.
 - **Invoices** are voided or marked uncollectible, never hard-deleted. A project with an invoice is archived, not deleted.
 - Estimates, invoices and contracts are rendered as HTML and turned into PDFs, styled after Robbie's V4 documents, with branding from settings.
 

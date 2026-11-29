@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   listErrorMessage,
+  parseExtraServiceForm,
   parseServiceTaskForm,
   parseServiceTypeForm,
   submittedListValues,
@@ -73,8 +74,34 @@ describe("submittedListValues", () => {
       name: "mowing",
       default_start_month: "",
       default_end_month: "",
+      default_price: "",
       sort_order: "3",
       active: "",
     });
+  });
+});
+
+describe("parseExtraServiceForm (Phase 3b)", () => {
+  it("reads an extra with a default price", () => {
+    expect(parseExtraServiceForm(form({ name: "Pet waste cleaning fee", default_price: "$20", active: "on" }))).toEqual({
+      ok: true,
+      value: { name: "Pet waste cleaning fee", default_price: 20, sort_order: null, active: true },
+    });
+  });
+
+  it("a blank default price means none", () => {
+    const result = parseExtraServiceForm(form({ name: "Hedge trimming", default_price: " " }));
+    expect(result.ok && result.value.default_price).toBeNull();
+  });
+
+  it.each(["abc", "-5", "20.555"])("rejects default price %s", (price) => {
+    expect(parseExtraServiceForm(form({ name: "Hedge trimming", default_price: price }))).toEqual({
+      ok: false,
+      error: "Enter the default price, e.g. 20 or 20.50, or leave it blank.",
+    });
+  });
+
+  it("needs a name", () => {
+    expect(parseExtraServiceForm(form({ name: "", default_price: "20" })).ok).toBe(false);
   });
 });

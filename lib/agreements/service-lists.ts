@@ -1,5 +1,7 @@
-// Parsing the Settings forms for the service type and task lists. Pure, unit tested
+// Parsing the Settings forms for the service type, task and extras lists. Pure, unit tested
 // in service-lists.test.ts.
+
+import { parseMoney } from "./input";
 
 type FormLike = { get(name: string): FormDataEntryValue | null };
 
@@ -55,12 +57,33 @@ export function parseServiceTaskForm(form: FormLike): Parsed<ListItem> {
   return parseItem(form);
 }
 
+export type ExtraServiceFields = ListItem & { default_price: number | null };
+
+/** Blank default price means "type the price each time". */
+export function parseExtraServiceForm(form: FormLike): Parsed<ExtraServiceFields> {
+  const item = parseItem(form);
+  if (!item.ok) return item;
+  const typed = String(form.get("default_price") ?? "").trim();
+  const price = typed === "" ? null : parseMoney(typed);
+  if (typed !== "" && price === null) {
+    return { ok: false, error: "Enter the default price, e.g. 20 or 20.50, or leave it blank." };
+  }
+  return { ok: true, value: { ...item.value, default_price: price } };
+}
+
 /** Postgres unique violation, e.g. a second "Mowing". */
 export function listErrorMessage(error: { code?: string; message: string }): string {
   return error.code === "23505" ? "That name is already in the list." : error.message;
 }
 
-const LIST_FIELDS = ["name", "default_start_month", "default_end_month", "sort_order", "active"] as const;
+const LIST_FIELDS = [
+  "name",
+  "default_start_month",
+  "default_end_month",
+  "default_price",
+  "sort_order",
+  "active",
+] as const;
 
 /**
  * What was typed in a list row, so a rejected save can show it again: React resets

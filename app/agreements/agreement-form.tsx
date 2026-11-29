@@ -11,6 +11,7 @@ import {
   intervalLabel,
   type AgreementStatus,
   type SaveIntent,
+  type VisitStatus,
 } from "@/lib/agreements/constants";
 import {
   buildPreview,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/agreements/input";
 import { formatDate, isYmd, nextSeasonDates } from "@/lib/agreements/schedule";
 import { formatMoney } from "@/lib/agreements/format";
+import { removedAttachedVisits, type AttachedVisit } from "@/lib/agreements/visits";
 import { saveAgreement } from "./actions";
 
 type ServiceTypeOption = {
@@ -47,6 +49,12 @@ type Props = {
   cancelHref: string;
   /** The price agreed at activation (active or ended flat-monthly agreements), kept unless recalculated. */
   agreed: AgreedPrice | null;
+  /** Visits marked done or skipped: always kept, can't be removed here. */
+  recorded?: { date: string; price: number; status: VisitStatus }[];
+  /** The agreement's extras: their dates must stay within the agreement's. */
+  extras?: { date: string; description: string }[];
+  /** Planned visits with notes or extras: saving asks before it removes one. */
+  attached?: AttachedVisit[];
 };
 
 export function AgreementForm({
@@ -60,6 +68,9 @@ export function AgreementForm({
   today,
   cancelHref,
   agreed,
+  recorded = [],
+  extras = [],
+  attached = [],
 }: Props) {
   const [input, setInput] = useState(initial);
   // The type's default season pre-fills the dates until the user sets them.
@@ -69,11 +80,22 @@ export function AgreementForm({
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const [recalculate, setRecalculate] = useState(false);
+  // Which list of removed visits the user agreed to (it must match the current one).
+  const [confirmedRemoval, setConfirmedRemoval] = useState("");
 
-  const preview = buildPreview(input);
+  const preview = buildPreview(input, recorded);
+  const recordedStatus = new Map(recorded.map((v) => [v.date, v.status]));
+  // An on-call agreement's booked visits, kept as dates added by hand if it gets a schedule.
+  const booked = new Set(initial.onCall ? initial.addedDates : []);
   // An active agreement keeps the price agreed at activation unless the user asks to recalculate.
   const priceKept = agreed !== null && input.billingType === "flat_monthly" && !recalculate;
-  const manualChanges = input.removedDates.length + input.addedDates.length;
+  // Recorded and booked visits stay whatever the schedule says, so they don't lock it.
+  const manualChanges =
+    input.removedDates.length +
+    input.addedDates.filter((d) => !recordedStatus.has(d) && !booked.has(d)).length;
+  const removing = removedAttachedVisits(attached, preview.visits);
+  const removalKey = removing.map((v) => v.date).join(",");
+  const removalConfirmed = removing.length === 0 || confirmedRemoval === removalKey;
   const scheduleLocked = manualChanges > 0;
   const isDraft = status === null || status === "draft";
   const set = (patch: Partial<AgreementInput>) => setInput((prev) => ({ ...prev, ...patch }));
@@ -139,9 +161,13 @@ export function AgreementForm({
   }
 
   function submit(intent: SaveIntent) {
-    const check = validateAgreement(input);
+    const check = validateAgreement(input, recorded, extras);
     if (!check.ok) {
       setErrors(check.errors);
+      return;
+    }
+    if (!removalConfirmed) {
+      setErrors(["Saving removes planned visits with notes or extras. Tick the box above to remove them, or change the schedule so they stay."]);
       return;
     }
     setErrors([]);
@@ -153,7 +179,11 @@ export function AgreementForm({
   }
 
   const chips = [
-    ...preview.visits.map((v) => ({ ...v, added: preview.addedDates.has(v.date) })),
+    ...preview.visits.map((v) => ({
+      ...v,
+      added: preview.addedDates.has(v.date),
+      status: recordedStatus.get(v.date),
+    })),
     ...preview.removedVisits.map((v) => ({ ...v, removed: true })),
   ];
 
@@ -272,9 +302,14 @@ export function AgreementForm({
               <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 <span>
                   You changed {manualChanges} visit {manualChanges === 1 ? "date" : "dates"} by hand.
-                  Changing the schedule rebuilds the visit list and clears those changes.
+                  Changing the schedule rebuilds the visit list and clears those changes. Visits
+                  marked done or skipped are kept.
                 </span>
-                <Button type="button" variant="secondary" onClick={() => set({ removedDates: [], addedDates: [] })}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => set({ removedDates: [], addedDates: input.addedDates.filter((d) => booked.has(d)) })}
+                >
                   Clear {manualChanges === 1 ? "it" : "them"} and change the schedule
                 </Button>
               </div>
@@ -394,113 +429,137 @@ export function AgreementForm({
         </FieldGroup>
       </Card>
 
-      {!input.onCall && (
-        <Card>
-          <CardTitle>Preview</CardTitle>
-          <dl className="mb-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-            <div>
-              <dt className="text-gray-500">Visits</dt>
-              <dd className="text-lg font-semibold tabular-nums text-gray-900">{preview.visits.length}</dd>
-            </div>
-            <div>
-              <dt className="text-gray-500">Total of visits</dt>
-              <dd className="text-lg font-semibold tabular-nums text-gray-900">{formatMoney(preview.total)}</dd>
-            </div>
-            {input.billingType === "flat_monthly" && (
-              <>
-                <div>
-                  <dt>
-                    <label htmlFor="billing_months" className="text-gray-500">
-                      Billing months
-                    </label>
-                  </dt>
-                  <dd className="flex items-center gap-2">
-                    <Input
-                      id="billing_months"
-                      type="number"
-                      min={1}
-                      step={1}
-                      className="w-20"
-                      disabled={priceKept}
-                      value={priceKept ? agreed.billingMonths : (input.billingMonths ?? preview.defaultBillingMonths)}
-                      onChange={(e) =>
-                        set({ billingMonths: Number.isNaN(e.target.valueAsNumber) ? null : e.target.valueAsNumber })
-                      }
-                    />
-                    {!priceKept && input.billingMonths !== null && input.billingMonths !== preview.defaultBillingMonths && (
-                      <button
-                        type="button"
-                        className="text-xs text-emerald-700 hover:underline"
-                        onClick={() => set({ billingMonths: null })}
-                      >
-                        Reset to {preview.defaultBillingMonths}
-                      </button>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-gray-500">Monthly price</dt>
-                  <dd className="text-lg font-semibold tabular-nums text-emerald-700">
-                    {priceKept
-                      ? `${formatMoney(agreed.monthlyPrice)}/month`
-                      : preview.monthly === null
-                        ? "—"
-                        : `${formatMoney(preview.monthly)}/month`}
-                  </dd>
-                </div>
-              </>
-            )}
-          </dl>
-          {agreed !== null && input.billingType === "flat_monthly" && (
-            <div className="mb-4 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
-              {priceKept ? (
-                <p className="mb-1">
-                  Keeps the agreed price of {formatMoney(agreed.monthlyPrice)}/month over{" "}
-                  {agreed.billingMonths} months: skipping or adding a visit doesn&apos;t change what the
-                  client pays.
-                  {preview.monthly !== null && preview.monthly !== agreed.monthlyPrice && (
-                    <> With these visits it would be {formatMoney(preview.monthly)}/month.</>
-                  )}
-                </p>
-              ) : (
-                <p className="mb-1">
-                  The monthly price will change from {formatMoney(agreed.monthlyPrice)} to{" "}
-                  {preview.monthly === null ? "—" : formatMoney(preview.monthly)} when you save.
-                </p>
-              )}
-              <label className="flex items-center gap-1.5">
-                <input type="checkbox" checked={recalculate} onChange={(e) => setRecalculate(e.target.checked)} />
-                Recalculate the monthly price from these visits
-              </label>
-            </div>
-          )}
-          {!priceKept && preview.monthly !== null && preview.difference !== 0 && (
-            <p className="mb-4 text-sm text-gray-600">
-              Rounded to whole dollars: {formatMoney(preview.monthly * preview.billingMonths)} billed vs{" "}
-              {formatMoney(preview.total)} of visits.
-            </p>
-          )}
-
-          <AgreementVisits visits={chips} onRemove={removeVisit} onRestore={restoreVisit} />
-
-          <div className="mt-4 flex flex-wrap items-end gap-2">
-            <div>
-              <Label htmlFor="add_date">Add a visit date</Label>
-              <Input
-                id="add_date"
-                type="date"
-                value={newDate}
-                min={isYmd(input.startDate) ? input.startDate : undefined}
-                max={isYmd(input.endDate) ? input.endDate : undefined}
-                onChange={(e) => setNewDate(e.target.value)}
-              />
-            </div>
-            <Button type="button" variant="secondary" onClick={addVisit}>
-              Add date
-            </Button>
-            {dateMessage && <p className="pb-2 text-sm text-red-700">{dateMessage}</p>}
+      <Card>
+        <CardTitle>{input.onCall ? "Booked visits" : "Preview"}</CardTitle>
+        <dl className="mb-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+          <div>
+            <dt className="text-gray-500">Visits</dt>
+            <dd className="text-lg font-semibold tabular-nums text-gray-900">{preview.visits.length}</dd>
           </div>
-        </Card>
+          <div>
+            <dt className="text-gray-500">Total of visits</dt>
+            <dd className="text-lg font-semibold tabular-nums text-gray-900">{formatMoney(preview.total)}</dd>
+          </div>
+          {input.billingType === "flat_monthly" && (
+            <>
+              <div>
+                <dt>
+                  <label htmlFor="billing_months" className="text-gray-500">
+                    Billing months
+                  </label>
+                </dt>
+                <dd className="flex items-center gap-2">
+                  <Input
+                    id="billing_months"
+                    type="number"
+                    min={1}
+                    step={1}
+                    className="w-20"
+                    disabled={priceKept}
+                    value={priceKept ? agreed.billingMonths : (input.billingMonths ?? preview.defaultBillingMonths)}
+                    onChange={(e) =>
+                      set({ billingMonths: Number.isNaN(e.target.valueAsNumber) ? null : e.target.valueAsNumber })
+                    }
+                  />
+                  {!priceKept && input.billingMonths !== null && input.billingMonths !== preview.defaultBillingMonths && (
+                    <button
+                      type="button"
+                      className="text-xs text-emerald-700 hover:underline"
+                      onClick={() => set({ billingMonths: null })}
+                    >
+                      Reset to {preview.defaultBillingMonths}
+                    </button>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-gray-500">Monthly price</dt>
+                <dd className="text-lg font-semibold tabular-nums text-emerald-700">
+                  {priceKept
+                    ? `${formatMoney(agreed.monthlyPrice)}/month`
+                    : preview.monthly === null
+                      ? "—"
+                      : `${formatMoney(preview.monthly)}/month`}
+                </dd>
+              </div>
+            </>
+          )}
+        </dl>
+        {agreed !== null && input.billingType === "flat_monthly" && (
+          <div className="mb-4 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+            {priceKept ? (
+              <p className="mb-1">
+                Keeps the agreed price of {formatMoney(agreed.monthlyPrice)}/month over{" "}
+                {agreed.billingMonths}{" "}months: skipping or adding a visit doesn&apos;t change what the
+                client pays.
+                {preview.monthly !== null && preview.monthly !== agreed.monthlyPrice && (
+                  <> With these visits it would be {formatMoney(preview.monthly)}/month.</>
+                )}
+              </p>
+            ) : (
+              <p className="mb-1">
+                The monthly price will change from {formatMoney(agreed.monthlyPrice)} to{" "}
+                {preview.monthly === null ? "—" : formatMoney(preview.monthly)} when you save.
+              </p>
+            )}
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={recalculate} onChange={(e) => setRecalculate(e.target.checked)} />
+              Recalculate the monthly price from these visits
+            </label>
+          </div>
+        )}
+        {!priceKept && preview.monthly !== null && preview.difference !== 0 && (
+          <p className="mb-4 text-sm text-gray-600">
+            Rounded to whole dollars: {formatMoney(preview.monthly * preview.billingMonths)} billed vs{" "}
+            {formatMoney(preview.total)} of visits.
+          </p>
+        )}
+
+        <AgreementVisits visits={chips} onRemove={removeVisit} onRestore={restoreVisit} />
+
+        <div className="mt-4 flex flex-wrap items-end gap-2">
+          <div>
+            <Label htmlFor="add_date">Add a visit date</Label>
+            <Input
+              id="add_date"
+              type="date"
+              value={newDate}
+              min={isYmd(input.startDate) ? input.startDate : undefined}
+              max={isYmd(input.endDate) ? input.endDate : undefined}
+              onChange={(e) => setNewDate(e.target.value)}
+            />
+          </div>
+          <Button type="button" variant="secondary" onClick={addVisit}>
+            Add date
+          </Button>
+          {dateMessage && <p className="pb-2 text-sm text-red-700">{dateMessage}</p>}
+        </div>
+      </Card>
+
+      {removing.length > 0 && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="mb-1 font-medium">
+            Saving removes {removing.length === 1 ? "this planned visit" : `these ${removing.length} planned visits`},
+            which {removing.length === 1 ? "has" : "have"} notes or extras:
+          </p>
+          <ul className="list-disc pl-5">
+            {removing.map((v) => (
+              <li key={v.date}>
+                {formatDate(v.date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+                {v.notes && <> · note: {v.notes}</>}
+                {v.extras > 0 && <> · {v.extras === 1 ? "1 extra" : `${v.extras} extras`} (stays on the agreement)</>}
+              </li>
+            ))}
+          </ul>
+          <label className="mt-2 flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={removalConfirmed}
+              onChange={(e) => setConfirmedRemoval(e.target.checked ? removalKey : "")}
+            />
+            Remove {removing.length === 1 ? "it" : "them"} when I save (the notes are lost)
+          </label>
+        </div>
       )}
 
       {errors.length > 0 && (

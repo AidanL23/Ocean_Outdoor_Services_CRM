@@ -1,9 +1,10 @@
-// Planned visits grouped by month. Used read-only on the agreement page, and with
+// Planned visits grouped by month. Used read-only on a draft agreement's page, and with
 // remove/restore buttons in the agreement form's preview.
 
 import { cn } from "@/lib/utils";
 import { formatDate, groupByMonth, visitTotal } from "@/lib/agreements/schedule";
 import { formatMoney } from "@/lib/agreements/format";
+import type { VisitStatus } from "@/lib/agreements/constants";
 
 export type VisitChip = {
   date: string;
@@ -12,6 +13,8 @@ export type VisitChip = {
   added?: boolean;
   /** Taken out by hand; shown struck through and not counted. */
   removed?: boolean;
+  /** Done or skipped visits are marked, and can't be removed. */
+  status?: VisitStatus;
 };
 
 export function AgreementVisits({
@@ -50,10 +53,14 @@ export function AgreementVisits({
                         ? "border-blue-300 bg-blue-50 text-blue-900"
                         : "border-gray-200 bg-white text-gray-800"
                   )}
-                  title={`${formatDate(v.date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · ${formatMoney(v.price)}${v.added ? " · added by hand" : ""}${v.removed ? " · removed" : ""}`}
+                  title={`${formatDate(v.date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · ${formatMoney(v.price)}${v.added ? " · added by hand" : ""}${v.removed ? " · removed" : ""}${v.status ? ` · ${v.status}` : ""}`}
                 >
                   {formatDate(v.date, { weekday: "short", month: "short", day: "numeric" })}
-                  {v.removed
+                  {v.status === "done" && <span className="text-emerald-700">✓ done</span>}
+                  {v.status === "skipped" && <span className="text-amber-700">skipped</span>}
+                  {v.status && v.status !== "planned"
+                    ? null
+                    : v.removed
                     ? onRestore && (
                         <button
                           type="button"

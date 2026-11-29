@@ -394,3 +394,96 @@ describe("agreed price on active agreements", () => {
     expect(keepAgreedPrice(result.value, agreedPrice(saved), false).monthlyPrice).toBeNull();
   });
 });
+
+describe("recorded visits (Phase 3b)", () => {
+  const saved = { status: "active", billing_type: "flat_monthly", billing_months: 8, monthly_price: 146 };
+  const DONE_MAR_3 = { date: "2026-03-03", price: 65 };
+
+  it("a done or skipped visit can't be removed by the form", () => {
+    const result = validateAgreement(orangeSt({ removedDates: ["2026-03-03"] }), [DONE_MAR_3]);
+    if (!result.ok) throw new Error(result.errors.join());
+    expect(result.value.visits).toHaveLength(18);
+    expect(result.value.visits[0]).toEqual({ date: "2026-03-03", price: 65, partIndex: 0 });
+    expect(buildPreview(orangeSt({ removedDates: ["2026-03-03"] }), [DONE_MAR_3]).removedVisits).toEqual([]);
+  });
+
+  it("changing the schedule keeps visits already done", () => {
+    // Moved to Wednesdays from Mar 4; the done Tuesday Mar 3 stays as well.
+    const input = orangeSt({
+      parts: [{ startDate: "2026-03-04", endDate: "2026-10-31", intervalWeeks: 2, pricePerVisit: "65" }],
+    });
+    const result = validateAgreement(input, [DONE_MAR_3]);
+    if (!result.ok) throw new Error(result.errors.join());
+    expect(result.value.visits[0]).toEqual({ date: "2026-03-03", price: 65, partIndex: null });
+    expect(result.value.visits[1].date).toBe("2026-03-04");
+  });
+
+  it("a done visit keeps its own price when the price per visit changes", () => {
+    const input = orangeSt({
+      parts: [{ startDate: "2026-03-03", endDate: "2026-10-31", intervalWeeks: 2, pricePerVisit: "70" }],
+    });
+    const result = validateAgreement(input, [DONE_MAR_3]);
+    if (!result.ok) throw new Error(result.errors.join());
+    expect(result.value.visits[0].price).toBe(65);
+    expect(result.value.visits[1].price).toBe(70);
+  });
+
+  it("the agreement's dates must still include every done or skipped visit", () => {
+    const result = validateAgreement(withTerm(orangeSt(), "2026-04-01", "2026-10-31"), [DONE_MAR_3]);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual([
+      "The visit on Mar 3, 2026 is marked done or skipped, so the agreement's dates must include it.",
+    ]);
+  });
+
+  it("the agreement's dates must still include every extra", () => {
+    const extras = [{ date: "2026-03-10", description: "Hedge trimming" }];
+    expect(validateAgreement(orangeSt(), [], extras).ok).toBe(true);
+    const result = validateAgreement(withTerm(orangeSt(), "2026-04-01", "2026-10-31"), [], extras);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual([
+      `The extra "Hedge trimming" on Mar 10, 2026 would be outside the agreement's dates. Remove it on the agreement page first, or keep dates that include it.`,
+    ]);
+  });
+
+  it("skipping a visit or adding a one-off one keeps $146/month (done-when)", () => {
+    const skipped = validateAgreement(orangeSt(), [{ date: "2026-07-07", price: 65 }]);
+    if (!skipped.ok) throw new Error(skipped.errors.join());
+    expect(keepAgreedPrice(skipped.value, agreedPrice(saved), false).monthlyPrice).toBe(146);
+
+    const oneOff = validateAgreement(orangeSt({ addedDates: ["2026-07-09"] }));
+    if (!oneOff.ok) throw new Error(oneOff.errors.join());
+    expect(oneOff.value.visits).toHaveLength(19);
+    expect(keepAgreedPrice(oneOff.value, agreedPrice(saved), false).monthlyPrice).toBe(146);
+  });
+
+  it("an on-call agreement keeps its booked visits at the on-call price", () => {
+    const input = agreementToInput(
+      {
+        property_id: null,
+        service_type_id: TYPE_ID,
+        billing_type: "per_visit",
+        start_date: "2026-03-01",
+        end_date: "2026-12-31",
+        billing_months: null,
+        price_per_visit: 80,
+        service_areas: null,
+        notes: null,
+      },
+      [],
+      ["2026-05-12", "2026-04-02"],
+      []
+    );
+    expect(input.onCall).toBe(true);
+    expect(input.addedDates).toEqual(["2026-04-02", "2026-05-12"]);
+
+    const result = validateAgreement(input, [{ date: "2026-04-02", price: 75 }]);
+    if (!result.ok) throw new Error(result.errors.join());
+    expect(result.value.visits).toEqual([
+      { date: "2026-04-02", price: 75, partIndex: null },
+      { date: "2026-05-12", price: 80, partIndex: null },
+    ]);
+  });
+});

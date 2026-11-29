@@ -5,7 +5,7 @@ import { getServiceTasks, getServiceTypes } from "@/lib/settings";
 import { calendarDate } from "@/lib/contact/last-contact";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
 import { agreedPrice, agreementToInput } from "@/lib/agreements/input";
-import { isAgreementStatus } from "@/lib/agreements/constants";
+import { isAgreementStatus, isVisitStatus } from "@/lib/agreements/constants";
 import { loadAgreement } from "@/lib/agreements/load";
 import { AgreementForm } from "../../agreement-form";
 
@@ -15,7 +15,7 @@ export default async function EditAgreementPage({ params }: { params: Promise<{ 
   const { id } = await params;
   const loaded = await loadAgreement(id);
   if (!loaded) notFound();
-  const { agreement, parts, visits, tasks: included } = loaded;
+  const { agreement, parts, visits, tasks: included, extras } = loaded;
 
   const [{ data: properties, error }, serviceTypes, tasks] = await Promise.all([
     supabase.from("properties").select("id, address").eq("client_id", agreement.client_id).order("created_at"),
@@ -59,6 +59,18 @@ export default async function EditAgreementPage({ params }: { params: Promise<{ 
         today={calendarDate(new Date(), APP_TIME_ZONE)}
         cancelHref={`/agreements/${id}`}
         agreed={agreedPrice(agreement)}
+        recorded={visits.flatMap((v) =>
+          isVisitStatus(v.status) && v.status !== "planned"
+            ? [{ date: v.visit_date, price: v.price, status: v.status }]
+            : []
+        )}
+        extras={extras.map((e) => ({ date: e.extra_date, description: e.description }))}
+        attached={visits.flatMap((v) => {
+          const count = extras.filter((e) => e.visit_id === v.id).length;
+          return v.status === "planned" && (v.notes || count > 0)
+            ? [{ date: v.visit_date, notes: v.notes, extras: count }]
+            : [];
+        })}
       />
     </div>
   );
