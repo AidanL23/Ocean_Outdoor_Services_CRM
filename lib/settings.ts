@@ -40,3 +40,14 @@ export async function getServiceTasks() {
   if (error) throw new Error(error.message);
   return data;
 }
+
+/** Extras that can be added to an agreement, in list order (inactive ones included). */
+export async function getExtraServices() {
+  const { data, error } = await supabase
+    .from("extra_services")
+    .select("id, name, default_price, sort_order, active")
+    .order("sort_order")
+    .order("name");
+  if (error) throw new Error(error.message);
+  return data.map((e) => ({ ...e, default_price: e.default_price === null ? null : Number(e.default_price) }));
+}

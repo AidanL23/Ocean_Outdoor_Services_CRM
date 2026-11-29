@@ -13,17 +13,20 @@ export function ConfirmButton({
   label,
   question,
   confirmLabel,
+  className,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   label: string;
   question: string;
   confirmLabel: string;
+  /** For the first button, e.g. a smaller size. */
+  className?: string;
 }) {
   const [asking, setAsking] = useState(false);
 
   if (!asking) {
     return (
-      <Button type="button" variant="secondary" onClick={() => setAsking(true)}>
+      <Button type="button" variant="secondary" className={className} onClick={() => setAsking(true)}>
         {label}
       </Button>
     );

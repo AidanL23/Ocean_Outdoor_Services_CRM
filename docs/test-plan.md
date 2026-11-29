@@ -1,8 +1,8 @@
 # Robbie CRM — Test Plan (Phases 1–4)
 
-Status: **stage 1 (unit tests) done** — Vitest is set up (`npm test`), covering `lib/invoices/calc.ts`, `lib/invoices/format.ts`, `lib/clients/status.ts`, (Phase 2) `lib/contact/last-contact.ts` and (Phase 3a) `lib/agreements/*`. Gap G1 is recorded as an `it.fails` test in `calc.test.ts`. Stages 3–4 (integration, E2E) not started.
+Status: **stage 1 (unit tests) done** — Vitest is set up (`npm test`), covering `lib/invoices/calc.ts`, `lib/invoices/format.ts`, `lib/clients/status.ts`, (Phase 2) `lib/contact/last-contact.ts` and (Phases 3a–3b) `lib/agreements/*`. Gap G1 is recorded as an `it.fails` test in `calc.test.ts`. Stages 3–4 (integration, E2E) not started.
 
-Phases 1, 2 and 3a are built. Phases 3b and 4 are planned in `robbie_CRM_change_brief.md`, so their cases describe intended behaviour and will be refined when each phase is built.
+Phases 1, 2, 3a and 3b are built. Phase 4 is planned in `robbie_CRM_change_brief.md`, so its cases describe intended behaviour and will be refined when it is built.
 
 ## 1. Goals and what is out of scope
 
@@ -29,7 +29,7 @@ Rule of thumb: if a rule can be tested at a lower layer, test it there. E2E test
 - **A second Supabase project, used only for tests.** Never run integration or E2E tests against the personal dev project once it holds real data, and never against Robbie's project.
 - Env vars live in `.env.test.local` (git-ignored, like `.env.local`): `TEST_SUPABASE_URL`, `TEST_SUPABASE_SERVICE_ROLE_KEY`. Test code never reads `NEXT_PUBLIC_SUPABASE_URL` from `.env.local`.
 - **Safety guard:** a shared setup file refuses to run if `TEST_SUPABASE_URL` is missing, equals the URL in `.env.local`, or its project ref is not on an allow-list in the test config. A wrong key must fail loudly rather than wipe data.
-- **Schema:** build the test project from `supabase/schema.sql` once (it notes which migration it is current as of), and apply each newer `supabase/migrations/NNN_*.sql` after it. Migrations are safe to re-run. `schema.sql` leaves out functions, so also run `003_service_agreements.sql` for `save_service_agreement()`. A migration test (section 6) checks the live schema matches what the code expects.
+- **Schema:** build the test project from `supabase/schema.sql` once (it notes which migration it is current as of), and apply each newer `supabase/migrations/NNN_*.sql` after it. Migrations are safe to re-run. `schema.sql` leaves out functions, so also run `003_service_agreements.sql` and then `004_visits_and_extras.sql` (in that order: 004 replaces 003's `save_service_agreement()` and adds the `agreement_visits_moved` trigger). A migration test (section 6) checks the live schema matches what the code expects.
 - **Isolation:** each integration test creates its own rows with a unique prefix (`TEST-<random>`) and deletes them in `afterEach`, children before parents, because foreign keys do not cascade (except `invoice_line_items`). A global `afterAll` sweeps any leftover `TEST-` rows.
 - Server actions call `redirect()` and `revalidatePath()`. Integration tests mock `next/cache` and treat the thrown redirect as a success signal.
 - Scripts to add when built: `npm test` (unit), `npm run test:int`, `npm run test:e2e`.
@@ -92,6 +92,12 @@ Pure functions, no database. Extract `splitAddress`, `formatPlain` and the date 
 - `service-lists.ts`: names required and under 60 characters, both season months or neither, order 0–9999, duplicate names explained, and a rejected row keeps what was typed (`submittedListValues`).
 - `constants.ts`: drafts can be saved or activated; active and ended agreements keep their status on save.
 
+**Phase 3b (built):** `lib/agreements/*.test.ts`
+- `schedule.ts` `keepRecordedVisits`: a visit marked done or skipped stays at its saved price, on its part if the schedule still has its date, otherwise as a date added by hand.
+- `input.ts` with recorded visits: the form can't remove one; changing the schedule (e.g. Tuesdays to Wednesdays) or the price per visit keeps it at its own price; the agreement's dates must still include it, and every extra; skipping a visit or adding a one-off one keeps $146/month; an on-call agreement keeps its booked visits at the on-call price.
+- `visits.ts`: visit form (date within the term, ends included; blank notes), `checkVisitStatus` (a future visit can be skipped but not marked done; unknown statuses rejected), extra form (at a visit it takes the visit's date; on the agreement its own date within the term; price 0 allowed; description and price required), grouping by month with done, skipped and the extras total (a month with only extras still shows), and `removedAttachedVisits` (the planned visits with notes or extras a save would remove, which the edit form asks about first).
+- `service-lists.ts` `parseExtraServiceForm`: optional default price, bad prices rejected.
+
 ## 6. Integration tests (stage 3, with Phase 4)
 
 Run server actions and queries against the test project.
@@ -114,13 +120,21 @@ Run server actions and queries against the test project.
 
 **Phase 3a**
 - Migration 003 seeds the four service types and four tasks once; re-running it adds nothing, even after an entry is renamed.
-- `save_service_agreement` creates an agreement with its parts, tasks and visits; saving again replaces them; a failing visit (e.g. negative price) rolls back the whole save.
+- `save_service_agreement` creates an agreement with its parts, tasks and visits; saving again replaces the parts and tasks (visits are matched by date since Phase 3b, below); a failing visit (e.g. negative price) rolls back the whole save.
 - The flat-monthly check rejects a flat agreement without billing months or price, and a per-visit agreement with them.
 - `saveAgreement` rejects a `property_id` from another client, and never moves an existing agreement to another client.
 - Drafts don't appear in the clients list Agreement column; active ones do; ended ones don't.
 - Renew creates a draft with `renewed_from_id` set and every date one calendar year later; renewing the same agreement again opens that renewal instead of creating a second. End only changes an active agreement.
 - Saving an active flat-monthly agreement with a visit removed keeps `monthly_price` and `billing_months`; with `recalculatePrice` it stores the new price.
 - Settings: adding a duplicate service type or task name (any case) is rejected; deactivating keeps the label on existing agreements.
+
+**Phase 3b**
+- Migration 004 adds `status` (existing visits become `planned`) and `notes`, seeds the two extras once, and re-running it changes nothing.
+- `save_service_agreement` on an existing agreement keeps the row (status, notes, extras) of every visit whose date is still sent; deletes the others (their extras stay, with `visit_id` null); fails and changes nothing if a done or skipped visit's date is missing.
+- Moving a visit moves its extras' `extra_date` (trigger); a move onto another visit's date is rejected with the "already a visit" message.
+- `setVisitStatus`: done on a future visit is rejected; any change on a draft agreement is rejected. `removeVisit` removes only planned visits.
+- `addVisit` prices a one-off visit from the covering schedule part, or at the on-call price; `monthly_price` is unchanged by adding, completing or skipping visits and by adding extras.
+- `addExtra` with a visit of another agreement is rejected.
 
 **Phase 4 (highest priority, data-loss rules)**
 - Client with invoices: delete is blocked with the "set to Past Client" message; nothing removed.

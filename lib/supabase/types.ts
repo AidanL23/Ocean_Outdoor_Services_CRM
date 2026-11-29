@@ -57,6 +57,54 @@ export type Database = {
           },
         ]
       }
+      agreement_extras: {
+        Row: {
+          agreement_id: string
+          created_at: string
+          description: string
+          extra_date: string
+          id: string
+          notes: string | null
+          price: number
+          visit_id: string | null
+        }
+        Insert: {
+          agreement_id: string
+          created_at?: string
+          description: string
+          extra_date: string
+          id?: string
+          notes?: string | null
+          price: number
+          visit_id?: string | null
+        }
+        Update: {
+          agreement_id?: string
+          created_at?: string
+          description?: string
+          extra_date?: string
+          id?: string
+          notes?: string | null
+          price?: number
+          visit_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agreement_extras_agreement_id_fkey"
+            columns: ["agreement_id"]
+            isOneToOne: false
+            referencedRelation: "service_agreements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agreement_extras_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: false
+            referencedRelation: "agreement_visits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agreement_schedule_parts: {
         Row: {
           agreement_id: string
@@ -133,24 +181,30 @@ export type Database = {
           agreement_id: string
           created_at: string
           id: string
+          notes: string | null
           price: number
           schedule_part_id: string | null
+          status: string
           visit_date: string
         }
         Insert: {
           agreement_id: string
           created_at?: string
           id?: string
+          notes?: string | null
           price: number
           schedule_part_id?: string | null
+          status?: string
           visit_date: string
         }
         Update: {
           agreement_id?: string
           created_at?: string
           id?: string
+          notes?: string | null
           price?: number
           schedule_part_id?: string | null
+          status?: string
           visit_date?: string
         }
         Relationships: [
@@ -215,6 +269,33 @@ export type Database = {
           name?: string
           phone?: string | null
           status?: string
+        }
+        Relationships: []
+      }
+      extra_services: {
+        Row: {
+          active: boolean
+          created_at: string
+          default_price: number | null
+          id: string
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          default_price?: number | null
+          id?: string
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          default_price?: number | null
+          id?: string
+          name?: string
+          sort_order?: number
         }
         Relationships: []
       }

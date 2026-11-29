@@ -12,10 +12,12 @@ import {
   formatDate,
   generateVisits,
   isYmd,
+  keepRecordedVisits,
   monthlyPrice,
   monthsWithVisits,
   visitTotal,
   type PlannedVisit,
+  type RecordedVisit,
   type SchedulePart,
 } from "./schedule";
 
@@ -39,7 +41,7 @@ export type AgreementInput = {
   parts: PartInput[];
   /** Generated dates taken out by hand. */
   removedDates: string[];
-  /** Dates added by hand. */
+  /** Dates added by hand. On call: every visit booked so far. */
   addedDates: string[];
   /** Flat monthly only. null means "the number of months that have visits". */
   billingMonths: number | null;
@@ -114,16 +116,47 @@ export type AgreementPreview = {
   difference: number;
 };
 
-/** What the preview shows for the form as it stands. Rows that aren't filled in yet are skipped. */
-export function buildPreview(input: AgreementInput): AgreementPreview {
+/**
+ * The visits to save: the schedule's dates with the manual changes applied (on call:
+ * the booked dates at the on-call price), plus every visit already marked done or
+ * skipped, which can't be taken out.
+ */
+function planVisits(
+  onCall: boolean,
+  parts: readonly SchedulePart[],
+  changes: { removed: readonly string[]; added: readonly string[] },
+  onCallPrice: number,
+  recorded: readonly RecordedVisit[]
+): PlannedVisit[] {
+  const recordedDates = new Set(recorded.map((r) => r.date));
+  const visits = onCall
+    ? applyDateChanges([], { removed: [], added: changes.added }, []).map((v) => ({ ...v, price: onCallPrice }))
+    : applyDateChanges(
+        generateVisits(parts),
+        { removed: changes.removed.filter((d) => !recordedDates.has(d)), added: changes.added },
+        parts
+      );
+  return keepRecordedVisits(visits, recorded);
+}
+
+/**
+ * What the preview shows for the form as it stands. Rows that aren't filled in yet are
+ * skipped. `recorded`: the agreement's visits marked done or skipped.
+ */
+export function buildPreview(input: AgreementInput, recorded: readonly RecordedVisit[] = []): AgreementPreview {
   const parts = input.onCall
     ? []
     : input.parts.map(toPart).filter((p): p is SchedulePart => p !== null);
   const generated = generateVisits(parts);
-  const visits = input.onCall
-    ? []
-    : applyDateChanges(generated, { removed: input.removedDates, added: input.addedDates }, parts);
-  const removed = new Set(input.removedDates);
+  const visits = planVisits(
+    input.onCall,
+    parts,
+    { removed: input.removedDates, added: input.addedDates },
+    parseMoney(input.pricePerVisit) ?? 0,
+    recorded
+  );
+  const recordedDates = new Set(recorded.map((r) => r.date));
+  const removed = new Set(input.removedDates.filter((d) => !recordedDates.has(d)));
   const total = visitTotal(visits);
   const defaultBillingMonths = monthsWithVisits(visits);
   const billingMonths = input.billingMonths ?? defaultBillingMonths;
@@ -166,9 +199,13 @@ const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x ===
 /**
  * Checks what the form sent (untrusted: it arrives from the browser) and works out
  * the visits and prices to store. Returns every problem found, not just the first.
+ * `recorded`: the agreement's visits marked done or skipped, which are always kept.
+ * `extras`: the agreement's extras, which must stay within its dates too.
  */
 export function validateAgreement(
-  raw: unknown
+  raw: unknown,
+  recorded: readonly RecordedVisit[] = [],
+  extras: readonly { date: string; description: string }[] = []
 ): { ok: true; value: ValidAgreement } | { ok: false; errors: string[] } {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const errors: string[] = [];
@@ -205,7 +242,6 @@ export function validateAgreement(
 
   // --- Schedule ---
   let parts: SchedulePart[] = [];
-  let visits: PlannedVisit[] = [];
   let pricePerVisit: number | null = null;
 
   if (onCall) {
@@ -257,21 +293,42 @@ export function validateAgreement(
       }
     }
     parts = numbered.map((x) => x.part);
+  }
 
-    const added = strings(r.addedDates);
-    for (const date of added) {
-      if (!isYmd(date)) {
-        errors.push("An added visit date isn't a valid date.");
-      } else if (termOk && (date < startDate || date > endDate)) {
-        errors.push(`Added visit ${formatDate(date)} is outside the agreement's dates.`);
+  const added = strings(r.addedDates);
+  for (const date of added) {
+    if (!isYmd(date)) {
+      errors.push("An added visit date isn't a valid date.");
+    } else if (termOk && (date < startDate || date > endDate)) {
+      errors.push(`Added visit ${formatDate(date)} is outside the agreement's dates.`);
+    }
+  }
+  if (termOk) {
+    for (const v of recorded) {
+      if (v.date < startDate || v.date > endDate) {
+        errors.push(
+          `The visit on ${formatDate(v.date)} is marked done or skipped, so the agreement's dates must include it.`
+        );
       }
     }
+    for (const e of extras) {
+      if (e.date < startDate || e.date > endDate) {
+        errors.push(
+          `The extra "${e.description}" on ${formatDate(e.date)} would be outside the agreement's dates. Remove it on the agreement page first, or keep dates that include it.`
+        );
+      }
+    }
+  }
 
-    visits = applyDateChanges(
-      generateVisits(parts),
-      { removed: strings(r.removedDates), added: added.filter(isYmd) },
-      parts
-    );
+  const visits = planVisits(
+    onCall,
+    parts,
+    { removed: strings(r.removedDates), added: added.filter(isYmd) },
+    pricePerVisit ?? 0,
+    recorded
+  );
+  if (!onCall) {
+    const rawParts = Array.isArray(r.parts) ? r.parts : [];
     if (rawParts.length > 0 && parts.length === rawParts.length && visits.length === 0) {
       errors.push("The schedule has no visits.");
     }

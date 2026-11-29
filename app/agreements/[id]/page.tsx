@@ -10,11 +10,14 @@ import { AgreementVisits } from "@/components/agreement-visits";
 import { loadAgreement } from "@/lib/agreements/load";
 import { intervalLabel } from "@/lib/agreements/constants";
 import { agreementPriceLabel, formatMoney } from "@/lib/agreements/format";
-import { formatDate, visitTotal } from "@/lib/agreements/schedule";
+import { formatDate, generateVisits, visitTotal } from "@/lib/agreements/schedule";
 import { calendarDate } from "@/lib/contact/last-contact";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
 import { supabase } from "@/lib/supabase/server";
+import { getExtraServices } from "@/lib/settings";
+import { groupVisitsAndExtras } from "@/lib/agreements/visits";
 import { endAgreement, renewAgreement } from "../actions";
+import { AddVisitOrExtra, ExtraLine, VisitItem } from "./visits";
 
 export const dynamic = "force-dynamic";
 
@@ -31,13 +34,18 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const loaded = await loadAgreement(id);
   if (!loaded) notFound();
-  const { agreement: a, parts, visits, tasks } = loaded;
+  const { agreement: a, parts, visits, tasks, extras } = loaded;
+  // Visits and extras are recorded once an agreement is active; a draft's are only planned.
+  const recording = a.status !== "draft";
 
-  const { data: renewals, error } = await supabase
-    .from("service_agreements")
-    .select("id, start_date, status")
-    .eq("renewed_from_id", id)
-    .order("start_date");
+  const [{ data: renewals, error }, extraServices] = await Promise.all([
+    supabase
+      .from("service_agreements")
+      .select("id, start_date, status")
+      .eq("renewed_from_id", id)
+      .order("start_date"),
+    recording ? getExtraServices() : Promise.resolve([]),
+  ]);
   if (error) throw new Error(error.message);
 
   const total = visitTotal(visits);
@@ -45,6 +53,37 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
   const pastEnd = a.status === "active" && a.end_date < today;
   const priceLabel = agreementPriceLabel({ ...a, partPrices: parts.map((p) => p.price_per_visit) });
   const billed = a.monthly_price !== null && a.billing_months !== null ? Number(a.monthly_price) * a.billing_months : null;
+  const term = { startDate: a.start_date, endDate: a.end_date };
+  const extraOptions = extraServices.filter((e) => e.active);
+  // Dates the schedule gives; any other visit was added or moved by hand.
+  const scheduled = new Set(
+    generateVisits(
+      parts.map((p) => ({
+        startDate: p.start_date,
+        endDate: p.end_date,
+        intervalWeeks: p.interval_weeks,
+        pricePerVisit: p.price_per_visit,
+      }))
+    ).map((v) => v.date)
+  );
+  const months = groupVisitsAndExtras(
+    visits.map((v) => ({
+      id: v.id,
+      date: v.visit_date,
+      status: v.status,
+      notes: v.notes,
+      price: v.price,
+      added: parts.length > 0 && !scheduled.has(v.visit_date),
+    })),
+    extras.map((e) => ({
+      id: e.id,
+      visitId: e.visit_id,
+      date: e.extra_date,
+      description: e.description,
+      price: e.price,
+      notes: e.notes,
+    }))
+  );
 
   return (
     <div>
@@ -113,7 +152,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
               <>
                 <Row label="Monthly price">{priceLabel}</Row>
                 <Row label="Billing months">{a.billing_months}</Row>
-                <Row label="Planned visits">{visits.length}</Row>
+                <Row label="Visits">{visits.length}</Row>
                 <Row label="Total of visits">{formatMoney(total)}</Row>
                 {billed !== null && billed !== total && (
                   <Row label="Billed over the term">{formatMoney(billed)}</Row>
@@ -130,8 +169,8 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
               <>
                 <Row label="Billing">Per visit</Row>
                 <Row label="Price">{priceLabel}</Row>
-                <Row label="Planned visits">{visits.length}</Row>
-                <Row label="Total of planned visits">{formatMoney(total)}</Row>
+                <Row label="Visits">{visits.length}</Row>
+                <Row label="Total of visits">{formatMoney(total)}</Row>
               </>
             )}
           </dl>
@@ -194,17 +233,71 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
           </Card>
         )}
 
-        {parts.length > 0 && (
+        {recording ? (
           <Card className="md:col-span-2">
-            <CardTitle>Visits</CardTitle>
-            <AgreementVisits
-              visits={visits.map((v) => ({
-                date: v.visit_date,
-                price: v.price,
-                added: v.schedule_part_id === null,
-              }))}
+            <CardTitle>Visits and extras</CardTitle>
+            {months.length === 0 && <p className="text-sm text-gray-500">No visits yet.</p>}
+            <div className="space-y-5">
+              {months.map((m) => {
+                const visitIds = new Set(m.visits.map((v) => v.id));
+                const otherExtras = m.extras.filter((e) => !e.visitId || !visitIds.has(e.visitId));
+                const summary = [
+                  m.visits.length > 0 && `${m.visits.length} ${m.visits.length === 1 ? "visit" : "visits"}`,
+                  m.done > 0 && `${m.done} done`,
+                  m.skipped > 0 && `${m.skipped} skipped`,
+                  m.extras.length > 0 && `extras ${formatMoney(m.extrasTotal)}`,
+                ].filter(Boolean);
+                return (
+                  <section key={m.month}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 pb-1 text-sm">
+                      <h3 className="font-medium text-gray-900">{m.label}</h3>
+                      <span className="tabular-nums text-gray-500">{summary.join(" · ")}</span>
+                    </div>
+                    <ul>
+                      {m.visits.map((v) => (
+                        <VisitItem
+                          key={v.id}
+                          agreementId={id}
+                          visit={v}
+                          extras={m.extras.filter((e) => e.visitId === v.id)}
+                          term={term}
+                          today={today}
+                          options={extraOptions}
+                          showPrice={a.billing_type === "per_visit"}
+                        />
+                      ))}
+                    </ul>
+                    {otherExtras.length > 0 && (
+                      <ul className="mt-1">
+                        {otherExtras.map((e) => (
+                          <ExtraLine key={e.id} extra={e} showDate />
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+            <AddVisitOrExtra
+              agreementId={id}
+              term={term}
+              options={extraOptions}
+              flatMonthly={a.billing_type === "flat_monthly"}
             />
           </Card>
+        ) : (
+          parts.length > 0 && (
+            <Card className="md:col-span-2">
+              <CardTitle>Visits</CardTitle>
+              <AgreementVisits
+                visits={visits.map((v) => ({
+                  date: v.visit_date,
+                  price: v.price,
+                  added: v.schedule_part_id === null,
+                }))}
+              />
+            </Card>
+          )
         )}
       </div>
     </div>

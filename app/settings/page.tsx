@@ -1,16 +1,17 @@
 import { Card, CardTitle } from "@/components/ui/card";
-import { getContactThresholds, getServiceTasks, getServiceTypes } from "@/lib/settings";
+import { getContactThresholds, getExtraServices, getServiceTasks, getServiceTypes } from "@/lib/settings";
 import { ThresholdsForm } from "./thresholds-form";
-import { ServiceTasksList, ServiceTypesList } from "./service-lists";
-import { saveServiceTask, saveServiceType } from "./actions";
+import { ExtraServicesList, ServiceTasksList, ServiceTypesList } from "./service-lists";
+import { saveExtraService, saveServiceTask, saveServiceType } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const [thresholds, serviceTypes, serviceTasks] = await Promise.all([
+  const [thresholds, serviceTypes, serviceTasks, extraServices] = await Promise.all([
     getContactThresholds(),
     getServiceTypes(),
     getServiceTasks(),
+    getExtraServices(),
   ]);
 
   return (
@@ -43,6 +44,17 @@ export default async function SettingsPage() {
             stop offering a task; agreements that already include it keep it.
           </p>
           <ServiceTasksList tasks={serviceTasks} saveAction={saveServiceTask} />
+        </Card>
+
+        <Card>
+          <CardTitle>Extras</CardTitle>
+          <p className="mb-4 text-sm text-gray-600">
+            Extra work added to an agreement without changing it (billed on top, on the month&apos;s
+            invoice). The default price pre-fills when an extra is added and can be changed each time;
+            leave it blank to type the price each time. Changing an entry doesn&apos;t change extras
+            already logged. Untick Active to stop offering it.
+          </p>
+          <ExtraServicesList extras={extraServices} saveAction={saveExtraService} />
         </Card>
       </div>
     </div>

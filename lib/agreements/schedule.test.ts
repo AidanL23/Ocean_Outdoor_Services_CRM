@@ -14,6 +14,7 @@ import {
   nextSeasonDates,
   partDates,
   priceForDate,
+  keepRecordedVisits,
   visitTotal,
   type SchedulePart,
 } from "./schedule";
@@ -244,5 +245,25 @@ describe("addYears", () => {
 describe("formatMonth", () => {
   it("has no time zone drift on the 1st", () => {
     expect(formatMonth("2026-03")).toBe("March 2026");
+  });
+});
+
+describe("keepRecordedVisits (Phase 3b)", () => {
+  const visits = generateVisits([ORANGE_ST]);
+
+  it("a done visit on a scheduled date keeps its part and its saved price", () => {
+    const kept = keepRecordedVisits(visits, [{ date: "2026-03-03", price: 60 }]);
+    expect(kept).toHaveLength(18);
+    expect(kept[0]).toEqual({ date: "2026-03-03", price: 60, partIndex: 0 });
+  });
+
+  it("a done visit the schedule no longer has stays, as a date added by hand", () => {
+    const kept = keepRecordedVisits(visits, [{ date: "2026-03-05", price: 65 }]);
+    expect(kept).toHaveLength(19);
+    expect(kept[1]).toEqual({ date: "2026-03-05", price: 65, partIndex: null });
+  });
+
+  it("no recorded visits changes nothing", () => {
+    expect(keepRecordedVisits(visits, [])).toEqual(visits);
   });
 });

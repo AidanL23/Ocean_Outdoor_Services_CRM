@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase/server";
 import { parseThresholds } from "@/lib/contact/last-contact";
 import {
   listErrorMessage,
+  parseExtraServiceForm,
   parseServiceTaskForm,
   parseServiceTypeForm,
   submittedListValues,
@@ -33,7 +34,7 @@ export async function saveContactThresholds(
   return { error: null, saved: true };
 }
 
-// --- Service types and tasks (agreements) -------------------------------------
+// --- Service types, tasks and extras (agreements) -----------------------------
 
 export type ListFormState = {
   error: string | null;
@@ -43,7 +44,7 @@ export type ListFormState = {
 };
 
 /** Next sort_order for a new entry: after the last one. */
-async function nextSortOrder(table: "service_types" | "service_tasks"): Promise<number> {
+async function nextSortOrder(table: "service_types" | "service_tasks" | "extra_services"): Promise<number> {
   const { data, error } = await supabase
     .from(table)
     .select("sort_order")
@@ -99,5 +100,29 @@ export async function saveServiceTask(
 
   if (error) return { error: listErrorMessage(error), saved: false, values: submittedListValues(formData) };
   revalidatePath("/", "layout");
+  return { error: null, saved: true };
+}
+
+/** Extras keep their own copy of the name and price, so editing the list doesn't change logged extras. */
+export async function saveExtraService(
+  id: string | null,
+  _prev: ListFormState,
+  formData: FormData
+): Promise<ListFormState> {
+  const parsed = parseExtraServiceForm(formData);
+  if (!parsed.ok) return { error: parsed.error, saved: false, values: submittedListValues(formData) };
+  const { sort_order, ...fields } = parsed.value;
+
+  const { error } = id
+    ? await supabase
+        .from("extra_services")
+        .update(sort_order === null ? fields : { ...fields, sort_order })
+        .eq("id", id)
+    : await supabase
+        .from("extra_services")
+        .insert({ ...fields, sort_order: sort_order ?? (await nextSortOrder("extra_services")) });
+
+  if (error) return { error: listErrorMessage(error), saved: false, values: submittedListValues(formData) };
+  revalidatePath("/settings");
   return { error: null, saved: true };
 }
