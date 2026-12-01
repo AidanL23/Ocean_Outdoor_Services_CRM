@@ -1,57 +1,125 @@
-Summary for Programmer
-In short:
-We want to build a CRM / operations system for a landscaping-style service business.
-We do not need the full dream system on day one.
-We do need a working MVP as soon as possible that starts consolidating our operations.
-The immediate focus should be:
-client database
-property/job relationships
-job/work order pages
-historical notes/logs
-basic internal operational use
-We are okay with:
-rough first version
-reasonable default dropdowns/fields
-delaying advanced integrations and user-facing portals
-We want the programmer to help guide what is realistic for the first version while keeping future expansion in mind.
+# Ocean Outdoor Services CRM
 
+A CRM for Ocean Outdoor Services, a landscaping and outdoor services business: clients, properties, jobs, maintenance agreements, activity notes and invoices, in one place. It is also being built as a **template** for similar businesses, so company-specific details belong in settings rather than code (most of that arrives in Phase 5).
 
+## Status
 
+Work follows a phased change brief (kept outside this repo). Phases 1–4 are done; Phase 5 is next.
 
+| Phase | What | Status |
+|---|---|---|
+| 1 | Client statuses and list filter | Done |
+| 2 | Last Contact column, colours and settings | Done |
+| 3a | Maintenance agreements and pricing | Done |
+| 3b | Visits and extras | Done |
+| 4 | Edit and delete across the CRM | Done |
+| 5 | Company settings, P/M numbering, "Jobs" → "Projects" rename | Next |
+| 6 | Estimates, invoices and contracts as PDFs | Planned |
+| 7 | Auto-drafted monthly maintenance invoices | Planned |
+| 8 | Cloud hosting and login | Planned |
+| 9 | Emailing documents | Planned |
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+There is **no login yet** (Phase 8), so only run the app where you trust everyone who can reach it.
 
-## Getting Started
+## What it does (as of Phase 4)
 
-First, run the development server:
+**Dashboard** (`/`): counts of active jobs (not completed, invoiced or archived), active clients, and unpaid invoices (void and uncollectible ones aren't counted).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+**Clients** (`/clients`)
+- Statuses: Lead, Active Client, Declined, Past Client, with filter chips and sorting by name or Last Contact.
+- Last Contact: the newest note date per client, coloured green, yellow or red for Leads and Active Clients (thresholds on `/settings`).
+- Client page: properties, maintenance agreements, jobs, invoices and the activity log.
+- Edit a client. **Delete** a client with everything under them (properties, jobs, notes, agreements), behind a confirmation that lists what goes. Blocked if the client has any invoice: set them to Past Client instead.
+
+**Properties**: added on the client page; **edit** (address, site instructions) and **delete**, which is blocked while a job or agreement uses the property.
+
+**Activity notes**: on clients and jobs, with author and contact date and time (America/New_York). **Edit** and **delete** inline; Last Contact follows automatically.
+
+**Jobs** (`/jobs`; renamed "Projects" in Phase 5)
+- Statuses: Estimate, Scheduled, In Progress, Completed, Invoiced, Archived.
+- **Archive** hides a job from the jobs list (a "Show archived" link brings them back); it stays on the client page and its invoices. **Unarchive** sets it back to Completed.
+- **Delete** keeps the job's notes on the client. It's blocked if an invoice uses the job: archive it instead.
+
+**Maintenance agreements** (opened from the client page)
+- Schedule parts (date range, every 1–4 weeks, price per visit), flat monthly or per-visit billing, tasks and service areas, draft → active → ended, and renew for the next year.
+- Visits marked done or skipped, moved, or added one-off; **extras** (e.g. hedge trimming, pet waste fee) logged on top without changing the price.
+- **Delete** while nothing is recorded on it (no visit marked done, no extras); otherwise end it.
+
+**Invoices** (`/invoices`)
+- Create from a client or job (the job must be one of the client's). Line items with date, action, quantity, unit price and discount; totals with tax.
+- **Edit** the header (client, job, dates, tax rate, message) and each line inline, with validation.
+- Invoices are **never deleted**. Mark Paid or Unpaid; **Void** (final: the invoice is locked) or mark **Uncollectible** (can still be marked paid later), each with a reason and a date.
+- Download as `.docx` (to be replaced by PDFs styled after the V4 documents in Phase 6).
+
+**Settings** (`/settings`): Last Contact colour thresholds, and the lists of service types, service tasks and extras.
+
+Every delete asks for confirmation first. The delete rules and the allowed statuses are enforced in the database as well as in the app.
+
+## Stack
+
+Next.js 16 (App Router, server actions), React 19, Tailwind CSS v4, Supabase (Postgres), Vitest. The app talks to Supabase from the server only, with the service-role key.
+
+## Getting started
+
+1. Install: `npm install`
+2. Environment: copy `.env.example` to `.env.local` and fill in your Supabase project's URL and service-role key (Project Settings → API). `.env*` files are git-ignored.
+3. Database: in the Supabase **SQL Editor**:
+   - **New project:** run `supabase/schema.sql`, then `supabase/migrations/003_service_agreements.sql`, `004_visits_and_extras.sql` and `005_edit_delete.sql`, in that order (`schema.sql` holds the tables but not the database functions those migrations define).
+   - **Existing project:** run each migration in `supabase/migrations/` it hasn't had yet, in number order. Every migration is safe to re-run, and stops without changing anything if it finds data it doesn't expect.
+4. Run: `npm run dev` and open http://localhost:3000.
+
+Schema changes are always a new numbered file in `supabase/migrations/`, run by hand in the SQL Editor; `lib/supabase/types.ts` is kept in step with them.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm test` | Unit tests (pure logic, no database) |
+| `npm run test:int` | Integration tests against the **test** Supabase project (see below) |
+| `npm run lint` | ESLint |
+| `npm run build` | Production build |
+| `npm run backup` | Exports the data of the database in `.env.local` to a backup folder |
+| `npm run backup:sql -- <backup-dir>` | Turns a backup into one `data.sql` to load into another Supabase project |
+
+## Tests
+
+- **Unit tests** sit next to the code (`*.test.ts`) and cover money, dates, scheduling, statuses and form parsing.
+- **Integration tests** (`tests/integration/*.int.test.ts`) run the real server actions against a separate Supabase project used only for tests. Put its values in `.env.test.local`:
+
+  ```
+  TEST_SUPABASE_URL=https://<test-project-ref>.supabase.co
+  TEST_SUPABASE_SERVICE_ROLE_KEY=<its service-role or secret key>
+  ```
+
+  A safety guard (`tests/integration/guard.ts`) refuses to run unless the project is on its allow-list and differs from the app's own database. Test rows are named `TEST-…` and cleaned up after each test. Build the test project's schema the same way as a new project (step 3 above).
+- **CI** (GitHub Actions, `.github/workflows/ci.yml`) runs unit tests, integration tests, lint and build on every pull request into `master`. The integration tests read the repository secrets `TEST_SUPABASE_URL` and `TEST_SUPABASE_SERVICE_ROLE_KEY`. `master` is protected: changes go in through a pull request, and that check must pass.
+
+See `docs/test-plan.md` for the full plan.
+
+## Project layout
+
+```
+app/                 Pages and server actions (app/<area>/actions.ts)
+components/          Shared components; UI primitives in components/ui/
+lib/                 Pure logic (with unit tests) and data helpers
+lib/supabase/        Supabase client and generated database types
+supabase/            schema.sql and numbered migrations
+tests/integration/   Integration tests, test-data helpers and the safety guard
+scripts/             Backup scripts
+docs/                Test plan
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`CLAUDE.md` holds the working conventions for this repo (how phases are planned, database rules, code conventions, Git workflow).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Background
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The original summary from the business, which set the direction for the first version:
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> We want to build a CRM / operations system for a landscaping-style service business. We do not need the full dream system on day one. We do need a working MVP as soon as possible that starts consolidating our operations.
+>
+> The immediate focus should be: client database; property/job relationships; job/work order pages; historical notes/logs; basic internal operational use.
+>
+> We are okay with: rough first version; reasonable default dropdowns/fields; delaying advanced integrations and user-facing portals.
+>
+> We want the programmer to help guide what is realistic for the first version while keeping future expansion in mind.
