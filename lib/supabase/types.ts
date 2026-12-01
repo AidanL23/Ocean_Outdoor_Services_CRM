@@ -357,6 +357,8 @@ export type Database = {
           job_id: string | null
           message: string | null
           status: string
+          status_date: string | null
+          status_reason: string | null
           tax_rate: number
         }
         Insert: {
@@ -369,6 +371,8 @@ export type Database = {
           job_id?: string | null
           message?: string | null
           status?: string
+          status_date?: string | null
+          status_reason?: string | null
           tax_rate?: number
         }
         Update: {
@@ -381,6 +385,8 @@ export type Database = {
           job_id?: string | null
           message?: string | null
           status?: string
+          status_date?: string | null
+          status_reason?: string | null
           tax_rate?: number
         }
         Relationships: [
@@ -407,7 +413,7 @@ export type Database = {
           id: string
           property_id: string | null
           scope_of_work: string | null
-          status: string | null
+          status: string
           title: string
         }
         Insert: {
@@ -416,7 +422,7 @@ export type Database = {
           id?: string
           property_id?: string | null
           scope_of_work?: string | null
-          status?: string | null
+          status?: string
           title: string
         }
         Update: {
@@ -425,7 +431,7 @@ export type Database = {
           id?: string
           property_id?: string | null
           scope_of_work?: string | null
-          status?: string | null
+          status?: string
           title?: string
         }
         Relationships: [
@@ -633,6 +639,18 @@ export type Database = {
       }
     }
     Functions: {
+      delete_agreement: {
+        Args: { p_agreement_id: string }
+        Returns: string
+      }
+      delete_client: {
+        Args: { p_client_id: string }
+        Returns: undefined
+      }
+      delete_job: {
+        Args: { p_job_id: string }
+        Returns: string
+      }
       save_service_agreement: {
         Args: {
           p_agreement: Json

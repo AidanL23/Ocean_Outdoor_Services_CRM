@@ -3,12 +3,18 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase/server";
+import {
+  ARCHIVED_JOB_STATUS,
+  DEFAULT_JOB_STATUS,
+  UNARCHIVED_JOB_STATUS,
+  parseJobStatus,
+} from "@/lib/jobs/status";
 
 export async function createJob(formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   const clientId = String(formData.get("client_id") ?? "");
   const propertyId = String(formData.get("property_id") ?? "") || null;
-  const status = String(formData.get("status") ?? "estimate");
+  const status = parseJobStatus(formData.get("status") ?? DEFAULT_JOB_STATUS);
   const scopeOfWork = String(formData.get("scope_of_work") ?? "").trim() || null;
 
   if (!title) throw new Error("Title is required");
@@ -36,7 +42,7 @@ export async function createJob(formData: FormData) {
 export async function updateJob(jobId: string, formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   const propertyId = String(formData.get("property_id") ?? "") || null;
-  const status = String(formData.get("status") ?? "estimate");
+  const status = parseJobStatus(formData.get("status") ?? DEFAULT_JOB_STATUS);
   const scopeOfWork = String(formData.get("scope_of_work") ?? "").trim() || null;
 
   if (!title) throw new Error("Title is required");
@@ -55,8 +61,50 @@ export async function updateJob(jobId: string, formData: FormData) {
 
   if (error) throw new Error(error.message);
 
+  revalidateJob(jobId, data.client_id);
+  redirect(`/jobs/${jobId}`);
+}
+
+/** Hides a job from the jobs list. It stays on the client page and in invoice history. */
+export async function archiveJob(jobId: string) {
+  await setArchived(jobId, ARCHIVED_JOB_STATUS);
+}
+
+/** Puts an archived job back on the jobs list, as Completed. */
+export async function unarchiveJob(jobId: string) {
+  await setArchived(jobId, UNARCHIVED_JOB_STATUS);
+}
+
+async function setArchived(jobId: string, status: typeof ARCHIVED_JOB_STATUS | typeof UNARCHIVED_JOB_STATUS) {
+  let query = supabase.from("jobs").update({ status }).eq("id", jobId);
+  // Unarchive only moves an archived job, so it can't overwrite another status.
+  if (status === UNARCHIVED_JOB_STATUS) query = query.eq("status", ARCHIVED_JOB_STATUS);
+  const { data, error } = await query.select("client_id").maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (data) revalidateJob(jobId, data.client_id);
+}
+
+/**
+ * Deletes a job; its notes stay on the client. Refused if an invoice uses it
+ * (archive it instead). Opens the client afterwards.
+ */
+export async function deleteJob(jobId: string) {
+  const { data: clientId, error } = await supabase.rpc("delete_job", { p_job_id: jobId });
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/");
+  revalidatePath("/jobs");
+  if (clientId) {
+    revalidatePath(`/clients/${clientId}`);
+    redirect(`/clients/${clientId}`);
+  }
+  redirect("/jobs");
+}
+
+function revalidateJob(jobId: string, clientId: string | null) {
+  revalidatePath("/");
   revalidatePath("/jobs");
   revalidatePath(`/jobs/${jobId}`);
-  if (data?.client_id) revalidatePath(`/clients/${data.client_id}`);
-  redirect(`/jobs/${jobId}`);
+  if (clientId) revalidatePath(`/clients/${clientId}`);
 }

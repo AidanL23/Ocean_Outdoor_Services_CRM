@@ -1,9 +1,12 @@
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { updateJob } from "@/app/jobs/actions";
-import { Card } from "@/components/ui/card";
+import { archiveJob, deleteJob, updateJob } from "@/app/jobs/actions";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Textarea, Select, Label, FieldGroup } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ARCHIVED_JOB_STATUS, JOB_STATUSES } from "@/lib/jobs/status";
 
 export default async function EditJobPage({
   params,
@@ -12,12 +15,17 @@ export default async function EditJobPage({
 }) {
   const { id } = await params;
 
-  const [{ data: job }, { data: properties }] = await Promise.all([
-    supabase.from("jobs").select("*").eq("id", id).single(),
-    supabase.from("properties").select("id, address").order("address"),
-  ]);
+  const [{ data: job }, { data: properties }, { data: invoices, error: invoicesError }] =
+    await Promise.all([
+      supabase.from("jobs").select("*").eq("id", id).single(),
+      supabase.from("properties").select("id, address").order("address"),
+      supabase.from("invoices").select("invoice_number").eq("job_id", id).order("invoice_number"),
+    ]);
 
   if (!job) notFound();
+  if (invoicesError) throw new Error(invoicesError.message);
+
+  const invoiceNumbers = invoices.map((i) => `#${i.invoice_number}`).join(", ");
 
   return (
     <div className="max-w-lg">
@@ -41,12 +49,12 @@ export default async function EditJobPage({
           </FieldGroup>
           <FieldGroup>
             <Label htmlFor="status">Status</Label>
-            <Select id="status" name="status" defaultValue={job.status ?? "estimate"}>
-              <option value="estimate">Estimate</option>
-              <option value="scheduled">Scheduled</option>
-              <option value="in_progress">In Progress</option>
-              <option value="completed">Completed</option>
-              <option value="invoiced">Invoiced</option>
+            <Select id="status" name="status" defaultValue={job.status}>
+              {JOB_STATUSES.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
             </Select>
           </FieldGroup>
           <FieldGroup>
@@ -60,6 +68,35 @@ export default async function EditJobPage({
           </FieldGroup>
           <Button type="submit">Save Changes</Button>
         </form>
+      </Card>
+
+      <Card className="mt-6">
+        <CardTitle>Delete Job</CardTitle>
+        {invoices.length > 0 ? (
+          <div className="space-y-3">
+            <p className="text-sm text-gray-600">
+              Invoice {invoiceNumbers} {invoices.length === 1 ? "uses" : "use"} this job, so it
+              can&apos;t be deleted.{" "}
+              {job.status === ARCHIVED_JOB_STATUS
+                ? "It's archived, so it's already hidden from the jobs list."
+                : "Archive it instead: it's hidden from the jobs list but stays on the client page and the invoice."}
+            </p>
+            {job.status !== ARCHIVED_JOB_STATUS && (
+              <form action={archiveJob.bind(null, job.id)}>
+                <SubmitButton variant="secondary" pendingLabel="Archiving…">
+                  Archive job
+                </SubmitButton>
+              </form>
+            )}
+          </div>
+        ) : (
+          <ConfirmButton
+            action={deleteJob.bind(null, job.id)}
+            label="Delete job"
+            question={`Delete ${job.title}? Its notes stay on the client. This can't be undone.`}
+            confirmLabel="Delete job"
+          />
+        )}
       </Card>
     </div>
   );

@@ -1,10 +1,11 @@
 -- robbie_CRM schema, reconstructed from information_schema and pg_constraint
 -- exports of the live Supabase project. Structure only, no data.
--- Current as of supabase/migrations/004_visits_and_extras.sql. Every migration is
+-- Current as of supabase/migrations/005_edit_delete.sql. Every migration is
 -- safe to re-run, so a database built from this file can still have them all applied.
 -- Not captured: RLS settings, functions and triggers (app uses the service-role key).
 -- save_service_agreement() is defined in migration 003 and replaced in 004; 004 also adds
--- the trigger that moves a visit's extras with it (agreement_visits_moved).
+-- the trigger that moves a visit's extras with it (agreement_visits_moved). 005 adds
+-- delete_client(), delete_job() and delete_agreement().
 
 create table public.clients (
   id uuid primary key default gen_random_uuid(),
@@ -30,10 +31,13 @@ create table public.jobs (
   client_id uuid references public.clients (id),
   property_id uuid references public.properties (id),
   title text not null,
-  status text default 'estimate',
+  status text not null default 'estimate'
+    constraint jobs_status_check
+    check (status in ('estimate', 'scheduled', 'in_progress', 'completed', 'invoiced', 'archived')),
   scope_of_work text,
   created_at timestamptz default now()
 );
+-- ^ status NOT NULL and CHECK as of supabase/migrations/005_edit_delete.sql
 
 create table public.activity_logs (
   id uuid primary key default gen_random_uuid(),
@@ -60,9 +64,18 @@ create table public.invoices (
   due_date date,
   message text,
   tax_rate numeric not null default 0.07,
-  status text not null default 'unpaid',
-  created_at timestamptz not null default now()
+  status text not null default 'unpaid'
+    constraint invoices_status_check
+    check (status in ('unpaid', 'paid', 'void', 'uncollectible')),
+  created_at timestamptz not null default now(),
+  status_reason text,
+  status_date date,
+  constraint invoices_status_reason_check check (
+    status not in ('void', 'uncollectible')
+    or (status_reason is not null and btrim(status_reason) <> '' and status_date is not null)
+  )
 );
+-- ^ status CHECK, status_reason and status_date as of supabase/migrations/005_edit_delete.sql
 
 create table public.invoice_line_items (
   id uuid primary key default gen_random_uuid(),

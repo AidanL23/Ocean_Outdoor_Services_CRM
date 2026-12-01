@@ -105,11 +105,19 @@ export default async function ClientDetailPage({
           <ul className="mb-4 space-y-2">
             {properties && properties.length > 0 ? (
               properties.map((p) => (
-                <li key={p.id} className="text-sm text-gray-700">
-                  <div className="font-medium">{p.address}</div>
-                  {p.site_instructions && (
-                    <div className="text-gray-500">{p.site_instructions}</div>
-                  )}
+                <li key={p.id} className="flex items-start justify-between gap-2 text-sm text-gray-700">
+                  <div>
+                    <div className="font-medium">{p.address}</div>
+                    {p.site_instructions && (
+                      <div className="text-gray-500">{p.site_instructions}</div>
+                    )}
+                  </div>
+                  <Link
+                    href={`/clients/${client.id}/properties/${p.id}/edit`}
+                    className="text-emerald-700 hover:underline"
+                  >
+                    Edit
+                  </Link>
                 </li>
               ))
             ) : (

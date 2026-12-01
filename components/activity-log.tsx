@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { ActivityNoteFormFields } from "@/components/activity-note-form";
+import { ActivityNoteFormFields, EditableNote } from "@/components/activity-note-form";
 import {
   calendarDate,
   formatContactDate,
@@ -28,6 +28,7 @@ export function ActivityNotes({ notes }: { notes: Note[] | null }) {
     );
   }
 
+  const maxContactDate = `${calendarDate(new Date(), APP_TIME_ZONE)}T23:59`;
   return (
     <ul className="mb-4 space-y-3">
       {notes.map((note) => {
@@ -35,15 +36,18 @@ export function ActivityNotes({ notes }: { notes: Note[] | null }) {
           note.created_at !== null &&
           calendarDate(new Date(note.contact_date), APP_TIME_ZONE) !==
             calendarDate(new Date(note.created_at), APP_TIME_ZONE);
+        const meta =
+          (note.author ? `${note.author} — ` : "") +
+          formatContactDateTime(note.contact_date, APP_TIME_ZONE) +
+          (backDated ? ` (logged ${formatContactDate(note.created_at!, APP_TIME_ZONE)})` : "");
         return (
-          <li key={note.id} className="text-sm text-gray-700">
-            <div>{note.content}</div>
-            <div className="text-xs text-gray-400">
-              {note.author ? `${note.author} — ` : ""}
-              {formatContactDateTime(note.contact_date, APP_TIME_ZONE)}
-              {backDated && ` (logged ${formatContactDate(note.created_at!, APP_TIME_ZONE)})`}
-            </div>
-          </li>
+          <EditableNote
+            key={note.id}
+            note={note}
+            meta={meta}
+            contactDateValue={toDateTimeLocalValue(new Date(note.contact_date), APP_TIME_ZONE)}
+            maxContactDate={maxContactDate}
+          />
         );
       })}
     </ul>

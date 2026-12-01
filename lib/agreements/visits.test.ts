@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isVisitStatus } from "./constants";
 import {
+  canDeleteAgreement,
   checkVisitStatus,
   groupVisitsAndExtras,
   parseExtraForm,
@@ -151,5 +152,17 @@ describe("groupVisitsAndExtras", () => {
 
   it("nothing gives no months", () => {
     expect(groupVisitsAndExtras([], [])).toEqual([]);
+  });
+});
+
+describe("canDeleteAgreement", () => {
+  it("allows deleting with only planned or skipped visits and no extras", () => {
+    expect(canDeleteAgreement([], 0)).toBe(true);
+    expect(canDeleteAgreement([{ status: "planned" }, { status: "skipped" }], 0)).toBe(true);
+  });
+
+  it("refuses once a visit is done or an extra is logged", () => {
+    expect(canDeleteAgreement([{ status: "planned" }, { status: "done" }], 0)).toBe(false);
+    expect(canDeleteAgreement([{ status: "planned" }], 1)).toBe(false);
   });
 });

@@ -12,6 +12,7 @@ import { formatMoney } from "@/lib/agreements/format";
 import { moneyInputValue } from "@/lib/agreements/input";
 import { formatDate } from "@/lib/agreements/schedule";
 import type { Term } from "@/lib/agreements/visits";
+import { keepOnError, type Kept } from "@/lib/form-state";
 import {
   addExtra,
   addVisit,
@@ -34,7 +35,7 @@ export type VisitRow = {
 export type ExtraRow = { id: string; date: string; description: string; price: number; notes: string | null };
 export type ExtraOption = { id: string; name: string; default_price: number | null };
 
-const initial: VisitFormState = { error: null, saved: false };
+const initial: Kept<VisitFormState> = { error: null, saved: false };
 const small = "px-2 py-1 text-xs";
 
 function ErrorText({ error }: { error: string | null }) {
@@ -89,8 +90,9 @@ export function ExtraForm({
   const [price, setPrice] = useState(
     chosen?.default_price != null ? moneyInputValue(chosen.default_price) : ""
   );
-  const [state, formAction, pending] = useActionState(async (prev: VisitFormState, formData: FormData) => {
-    const result = await addExtra(agreementId, visitId, prev, formData);
+  // On an error React resets the form: keep what was typed (values) in the uncontrolled fields.
+  const [state, formAction, pending] = useActionState(async (prev: Kept<VisitFormState>, formData: FormData) => {
+    const result = await keepOnError(addExtra(agreementId, visitId, prev, formData), formData);
     if (result.saved) onClose();
     return result;
   }, initial);
@@ -118,7 +120,14 @@ export function ExtraForm({
           {chosen ? (
             <input type="hidden" name="description" value={chosen.name} />
           ) : (
-            <Input name="description" className="mt-2" placeholder="What was done" aria-label="Description" required />
+            <Input
+              name="description"
+              className="mt-2"
+              placeholder="What was done"
+              aria-label="Description"
+              required
+              defaultValue={state.values?.description}
+            />
           )}
         </div>
         <div>
@@ -142,13 +151,14 @@ export function ExtraForm({
               min={term.startDate}
               max={term.endDate}
               required
+              defaultValue={state.values?.extra_date}
             />
           </div>
         )}
       </div>
       <div className="mt-2">
         <Label htmlFor={`extra_${prefix}_notes`}>Notes</Label>
-        <Input id={`extra_${prefix}_notes`} name="notes" />
+        <Input id={`extra_${prefix}_notes`} name="notes" defaultValue={state.values?.notes} />
       </div>
       <div className="mt-2 flex gap-2">
         <Button type="submit" className={small} disabled={pending}>
@@ -186,8 +196,8 @@ export function VisitItem({
     setVisitStatus.bind(null, visit.id),
     initial
   );
-  const [editState, editAction, editPending] = useActionState(async (prev: VisitFormState, formData: FormData) => {
-    const result = await updateVisit(visit.id, prev, formData);
+  const [editState, editAction, editPending] = useActionState(async (prev: Kept<VisitFormState>, formData: FormData) => {
+    const result = await keepOnError(updateVisit(visit.id, prev, formData), formData);
     if (result.saved) setMode("view");
     return result;
   }, initial);
@@ -264,7 +274,7 @@ export function VisitItem({
                 id={`visit_${visit.id}_date`}
                 name="visit_date"
                 type="date"
-                defaultValue={visit.date}
+                defaultValue={editState.values?.visit_date ?? visit.date}
                 min={term.startDate}
                 max={term.endDate}
                 required
@@ -272,7 +282,7 @@ export function VisitItem({
             </div>
             <div>
               <Label htmlFor={`visit_${visit.id}_notes`}>Notes</Label>
-              <Textarea id={`visit_${visit.id}_notes`} name="notes" rows={1} defaultValue={visit.notes ?? ""} />
+              <Textarea id={`visit_${visit.id}_notes`} name="notes" rows={1} defaultValue={editState.values?.notes ?? visit.notes ?? ""} />
             </div>
           </div>
           <div className="mt-2 flex gap-2">
@@ -321,8 +331,8 @@ export function AddVisitOrExtra({
   flatMonthly: boolean;
 }) {
   const [mode, setMode] = useState<"none" | "visit" | "extra">("none");
-  const [state, formAction, pending] = useActionState(async (prev: VisitFormState, formData: FormData) => {
-    const result = await addVisit(agreementId, prev, formData);
+  const [state, formAction, pending] = useActionState(async (prev: Kept<VisitFormState>, formData: FormData) => {
+    const result = await keepOnError(addVisit(agreementId, prev, formData), formData);
     if (result.saved) setMode("none");
     return result;
   }, initial);
@@ -347,11 +357,19 @@ export function AddVisitOrExtra({
           <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
             <div>
               <Label htmlFor="new_visit_date">Date</Label>
-              <Input id="new_visit_date" name="visit_date" type="date" min={term.startDate} max={term.endDate} required />
+              <Input
+                id="new_visit_date"
+                name="visit_date"
+                type="date"
+                min={term.startDate}
+                max={term.endDate}
+                required
+                defaultValue={state.values?.visit_date}
+              />
             </div>
             <div>
               <Label htmlFor="new_visit_notes">Notes</Label>
-              <Textarea id="new_visit_notes" name="notes" rows={1} />
+              <Textarea id="new_visit_notes" name="notes" rows={1} defaultValue={state.values?.notes} />
             </div>
           </div>
           <div className="mt-2 flex gap-2">

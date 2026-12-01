@@ -2,12 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Input, Select, Label, FieldGroup } from "@/components/ui/field";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
-import { addLineItem, deleteLineItem, updateInvoiceStatus } from "@/app/invoices/actions";
+import { Table, Thead, Th } from "@/components/ui/table";
 import { lineComputations, invoiceTotals, formatCurrency } from "@/lib/invoices/calc";
+import { isInvoiceLocked, invoiceStatusLabel } from "@/lib/invoices/status";
+import { calendarDate } from "@/lib/contact/last-contact";
+import { formatDate } from "@/lib/agreements/schedule";
+import { APP_TIME_ZONE } from "@/lib/time-zone";
+import { AddLineItemForm, InvoiceStatusControls, LineItemRow } from "./invoice-controls";
 
 export default async function InvoiceDetailPage({
   params,
@@ -32,6 +35,7 @@ export default async function InvoiceDetailPage({
     .order("created_at");
 
   const items = lineItems ?? [];
+  const locked = isInvoiceLocked(invoice.status);
   const totals = invoiceTotals(
     items.map((i) => ({
       qty: Number(i.qty),
@@ -62,24 +66,32 @@ export default async function InvoiceDetailPage({
             )}
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-start justify-end gap-2">
           <a href={`/api/invoices/${invoice.id}/docx`}>
             <Button type="button" variant="secondary">
               Download .docx
             </Button>
           </a>
-          <form action={updateInvoiceStatus.bind(null, invoice.id)}>
-            <input
-              type="hidden"
-              name="status"
-              value={invoice.status === "paid" ? "unpaid" : "paid"}
-            />
-            <Button type="submit" variant={invoice.status === "paid" ? "secondary" : "primary"}>
-              Mark as {invoice.status === "paid" ? "Unpaid" : "Paid"}
-            </Button>
-          </form>
+          {!locked && (
+            <LinkButton href={`/invoices/${invoice.id}/edit`} variant="secondary">
+              Edit
+            </LinkButton>
+          )}
+          <InvoiceStatusControls
+            invoiceId={invoice.id}
+            status={invoice.status}
+            today={calendarDate(new Date(), APP_TIME_ZONE)}
+          />
         </div>
       </div>
+
+      {invoice.status_reason && (
+        <p className="mb-4 rounded-md border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700">
+          {invoiceStatusLabel(invoice.status)}
+          {invoice.status_date && ` on ${formatDate(invoice.status_date)}`}: {invoice.status_reason}
+          {locked && " · A void invoice can't be edited. Make a new invoice if it's needed."}
+        </p>
+      )}
 
       <div className="mb-4 text-sm text-gray-500">
         Invoice Date: {invoice.invoice_date} {invoice.due_date && `· Due: ${invoice.due_date}`}
@@ -108,23 +120,30 @@ export default async function InvoiceDetailPage({
                   discount_pct: Number(item.discount_pct),
                 });
                 return (
-                  <Tr key={item.id}>
-                    <Td>{item.line_date ?? "—"}</Td>
-                    <Td>{item.description}</Td>
-                    <Td>{item.action ?? "—"}</Td>
-                    <Td>{item.qty}</Td>
-                    <Td>{formatCurrency(Number(item.unit_price))}</Td>
-                    <Td>{formatCurrency(calc.pretaxGross)}</Td>
-                    <Td>{item.discount_pct}%</Td>
-                    <Td>{formatCurrency(calc.total)}</Td>
-                    <Td>
-                      <form action={deleteLineItem.bind(null, invoice.id, item.id)}>
-                        <Button type="submit" variant="ghost" className="text-red-600">
-                          Remove
-                        </Button>
-                      </form>
-                    </Td>
-                  </Tr>
+                  <LineItemRow
+                    key={item.id}
+                    invoiceId={invoice.id}
+                    itemId={item.id}
+                    locked={locked}
+                    item={{
+                      line_date: item.line_date,
+                      description: item.description,
+                      action: item.action,
+                      qty: Number(item.qty),
+                      unit_price: Number(item.unit_price),
+                      discount_pct: Number(item.discount_pct),
+                    }}
+                    cells={[
+                      item.line_date ?? "—",
+                      item.description,
+                      item.action ?? "—",
+                      String(item.qty),
+                      formatCurrency(Number(item.unit_price)),
+                      formatCurrency(calc.pretaxGross),
+                      `${item.discount_pct}%`,
+                      formatCurrency(calc.total),
+                    ]}
+                  />
                 );
               })}
             </tbody>
@@ -133,56 +152,7 @@ export default async function InvoiceDetailPage({
           <p className="mb-4 text-sm text-gray-500">No line items yet.</p>
         )}
 
-        <form
-          action={addLineItem.bind(null, invoice.id)}
-          className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3"
-        >
-          <FieldGroup>
-            <Label htmlFor="line_date">Date</Label>
-            <Input id="line_date" name="line_date" type="date" />
-          </FieldGroup>
-          <FieldGroup>
-            <Label htmlFor="description">Description</Label>
-            <Input id="description" name="description" required />
-          </FieldGroup>
-          <FieldGroup>
-            <Label htmlFor="action">Action</Label>
-            <Select id="action" name="action" defaultValue="Hours">
-              <option value="Hours">Hours</option>
-              <option value="Material">Material</option>
-              <option value="Other">Other</option>
-            </Select>
-          </FieldGroup>
-          <FieldGroup>
-            <Label htmlFor="qty">Qty</Label>
-            <Input id="qty" name="qty" type="number" step="0.01" defaultValue="1" />
-          </FieldGroup>
-          <FieldGroup>
-            <Label htmlFor="unit_price">Unit Price</Label>
-            <Input
-              id="unit_price"
-              name="unit_price"
-              type="number"
-              step="0.01"
-              defaultValue="0"
-            />
-          </FieldGroup>
-          <FieldGroup>
-            <Label htmlFor="discount_pct">Discount %</Label>
-            <Input
-              id="discount_pct"
-              name="discount_pct"
-              type="number"
-              step="0.01"
-              defaultValue="0"
-            />
-          </FieldGroup>
-          <div className="col-span-full">
-            <Button type="submit" variant="secondary">
-              Add Line Item
-            </Button>
-          </div>
-        </form>
+        {!locked && <AddLineItemForm invoiceId={invoice.id} />}
       </Card>
 
       <Card className="max-w-sm ml-auto">

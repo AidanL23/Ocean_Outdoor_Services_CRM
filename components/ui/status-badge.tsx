@@ -12,8 +12,11 @@ const colorMap: Record<string, string> = {
   in_progress: "bg-indigo-100 text-indigo-800",
   completed: "bg-emerald-100 text-emerald-800",
   invoiced: "bg-purple-100 text-purple-800",
+  archived: "bg-gray-100 text-gray-600",
   unpaid: "bg-amber-100 text-amber-800",
   paid: "bg-emerald-100 text-emerald-800",
+  void: "bg-gray-200 text-gray-700 line-through",
+  uncollectible: "bg-red-100 text-red-800",
 };
 
 export function StatusBadge({ status }: { status: string | null }) {

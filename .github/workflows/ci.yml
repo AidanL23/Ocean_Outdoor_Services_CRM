@@ -1,7 +1,8 @@
 name: CI
 
-# Runs unit tests, lint and a production build on every PR into master and
-# every push to master. See docs/test-plan.md section 9.
+# Runs unit tests, integration tests (against the test Supabase project), lint and
+# a production build on every PR into master and every push to master.
+# See docs/test-plan.md section 9.
 on:
   pull_request:
     branches: [master]
@@ -24,7 +25,8 @@ jobs:
 
     # lib/supabase/server.ts throws at import time without these, and
     # `next build` imports it while collecting page data. The build never
-    # queries the database, so placeholders are enough; no real keys in CI.
+    # queries the database, so placeholders are enough. The only real keys in CI
+    # are the test project's, used by the integration tests step below.
     env:
       NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
       SUPABASE_SERVICE_ROLE_KEY: placeholder-service-role-key
@@ -43,6 +45,16 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      # Runs against the TEST Supabase project only (docs/test-plan.md section 3).
+      # The safety guard in tests/integration/guard.ts refuses any other project,
+      # and fails loudly if these secrets are missing.
+      - name: Integration tests
+        run: npm run test:int
+        env:
+          TEST_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
+          TEST_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.TEST_SUPABASE_SERVICE_ROLE_KEY }}
+          VITE_CONFIG_NATIVE_IGNORE_WARNING: "true"
 
       - name: Lint
         run: npm run lint

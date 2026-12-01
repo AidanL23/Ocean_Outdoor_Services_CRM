@@ -3,6 +3,7 @@ import { createJob } from "@/app/jobs/actions";
 import { Card } from "@/components/ui/card";
 import { Input, Textarea, Select, Label, FieldGroup } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
+import { ARCHIVED_JOB_STATUS, DEFAULT_JOB_STATUS, JOB_STATUSES } from "@/lib/jobs/status";
 
 export default async function NewJobPage({
   searchParams,
@@ -59,12 +60,12 @@ export default async function NewJobPage({
           </FieldGroup>
           <FieldGroup>
             <Label htmlFor="status">Status</Label>
-            <Select id="status" name="status" defaultValue="estimate">
-              <option value="estimate">Estimate</option>
-              <option value="scheduled">Scheduled</option>
-              <option value="in_progress">In Progress</option>
-              <option value="completed">Completed</option>
-              <option value="invoiced">Invoiced</option>
+            <Select id="status" name="status" defaultValue={DEFAULT_JOB_STATUS}>
+              {JOB_STATUSES.filter((s) => s.value !== ARCHIVED_JOB_STATUS).map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
             </Select>
           </FieldGroup>
           <FieldGroup>

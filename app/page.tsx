@@ -2,6 +2,8 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase/server";
 import { Card, CardTitle } from "@/components/ui/card";
 import type { ClientStatus } from "@/lib/clients/status";
+import { CLOSED_JOB_STATUSES } from "@/lib/jobs/status";
+import type { InvoiceStatus } from "@/lib/invoices/status";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +13,7 @@ export default async function DashboardPage() {
       supabase
         .from("jobs")
         .select("id", { count: "exact", head: true })
-        .not("status", "in", "(completed,invoiced)"),
+        .not("status", "in", `(${CLOSED_JOB_STATUSES.join(",")})`),
       supabase
         .from("clients")
         .select("id", { count: "exact", head: true })
@@ -19,7 +21,8 @@ export default async function DashboardPage() {
       supabase
         .from("invoices")
         .select("id", { count: "exact", head: true })
-        .eq("status", "unpaid"),
+        // Void and uncollectible invoices aren't counted.
+        .eq("status", "unpaid" satisfies InvoiceStatus),
     ]);
 
   const stats = [
