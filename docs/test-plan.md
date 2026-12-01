@@ -183,7 +183,7 @@ Plus a **smoke test:** every route returns 200 with an empty database (the `/cli
 
 Run lint, build and the unit tests before every commit. Run integration tests before merging a phase. E2E before handing a build to Robbie.
 
-**CI (GitHub Actions):** `.github/workflows/ci.yml` runs the unit tests, lint and build on every PR into `master` and every push to `master`. It uses placeholder Supabase env vars, because the build only needs them to exist and never queries the database. Near the end of Phase 4, once the delete rules have integration tests worth gating on, add a CI step for `npm run test:int` with the test project's URL and key stored as GitHub repository secrets (never the dev or client project). E2E stays local for now.
+**CI (GitHub Actions):** `.github/workflows/ci.yml` runs the unit tests, the integration tests, lint and build on every PR into `master` and every push to `master`. The build uses placeholder Supabase env vars, because it only needs them to exist and never queries the database. The integration tests step (added at the end of Phase 4) reads the test project's URL and key from the GitHub repository secrets `TEST_SUPABASE_URL` and `TEST_SUPABASE_SERVICE_ROLE_KEY` (never the dev or client project); without them it fails loudly. E2E stays local for now.
 
 ## 10. Open items
 
