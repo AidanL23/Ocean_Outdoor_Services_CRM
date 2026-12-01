@@ -1,8 +1,8 @@
 # Robbie CRM — Test Plan (Phases 1–4)
 
-Status: **stage 1 (unit tests) done** — Vitest is set up (`npm test`), covering `lib/invoices/calc.ts`, `lib/invoices/format.ts`, `lib/clients/status.ts`, (Phase 2) `lib/contact/last-contact.ts` and (Phases 3a–3b) `lib/agreements/*`. Gap G1 is recorded as an `it.fails` test in `calc.test.ts`. Stages 3–4 (integration, E2E) not started.
+Status: **stage 1 (unit tests) done** — Vitest is set up (`npm test`), covering `lib/invoices/calc.ts`, `lib/invoices/format.ts`, `lib/clients/status.ts`, (Phase 2) `lib/contact/last-contact.ts` and (Phases 3a–3b) `lib/agreements/*`. Gap G1 is recorded as an `it.fails` test in `calc.test.ts`. **Stage 3 (integration) started in Phase 4:** the test project, safety guard and `npm run test:int` are in place, with a first client test in `tests/integration/`. Stage 4 (E2E) not started.
 
-Phases 1, 2, 3a and 3b are built. Phase 4 is planned in `robbie_CRM_change_brief.md`, so its cases describe intended behaviour and will be refined when it is built.
+Phases 1, 2, 3a, 3b and 4 are built.
 
 ## 1. Goals and what is out of scope
 
@@ -27,12 +27,13 @@ Rule of thumb: if a rule can be tested at a lower layer, test it there. E2E test
 ## 3. Test environment
 
 - **A second Supabase project, used only for tests.** Never run integration or E2E tests against the personal dev project once it holds real data, and never against Robbie's project.
-- Env vars live in `.env.test.local` (git-ignored, like `.env.local`): `TEST_SUPABASE_URL`, `TEST_SUPABASE_SERVICE_ROLE_KEY`. Test code never reads `NEXT_PUBLIC_SUPABASE_URL` from `.env.local`.
-- **Safety guard:** a shared setup file refuses to run if `TEST_SUPABASE_URL` is missing, equals the URL in `.env.local`, or its project ref is not on an allow-list in the test config. A wrong key must fail loudly rather than wipe data.
-- **Schema:** build the test project from `supabase/schema.sql` once (it notes which migration it is current as of), and apply each newer `supabase/migrations/NNN_*.sql` after it. Migrations are safe to re-run. `schema.sql` leaves out functions, so also run `003_service_agreements.sql` and then `004_visits_and_extras.sql` (in that order: 004 replaces 003's `save_service_agreement()` and adds the `agreement_visits_moved` trigger). A migration test (section 6) checks the live schema matches what the code expects.
-- **Isolation:** each integration test creates its own rows with a unique prefix (`TEST-<random>`) and deletes them in `afterEach`, children before parents, because foreign keys do not cascade (except `invoice_line_items`). A global `afterAll` sweeps any leftover `TEST-` rows.
-- Server actions call `redirect()` and `revalidatePath()`. Integration tests mock `next/cache` and treat the thrown redirect as a success signal.
-- Scripts to add when built: `npm test` (unit), `npm run test:int`, `npm run test:e2e`.
+- Env vars live in `.env.test.local` (git-ignored, like `.env.local`): `TEST_SUPABASE_URL`, `TEST_SUPABASE_SERVICE_ROLE_KEY`. In CI, where the file doesn't exist, they come from repository secrets. `vitest.integration.config.mts` hands them to the app's code as `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`, so server actions run unchanged against the test project. `.env.local` is read only to compare against.
+- **Safety guard** (`tests/integration/guard.ts`, unit-tested in `guard.test.ts`): the integration config refuses to start if the URL or key is missing, the URL isn't `https://<ref>.supabase.co`, the ref isn't on `ALLOWED_TEST_PROJECT_REFS` (the test project, `hhuurggodtlqfjqnowzo`), or the URL or key equals the app's own (`.env.local` or the environment). A wrong key fails loudly rather than wiping data.
+- **Schema:** build the test project from `supabase/schema.sql` once (it notes which migration it is current as of), and apply each newer `supabase/migrations/NNN_*.sql` after it. Migrations are safe to re-run. `schema.sql` leaves out functions, so also run `003_service_agreements.sql`, `004_visits_and_extras.sql` and `005_edit_delete.sql`, in that order (004 replaces 003's `save_service_agreement()` and adds the `agreement_visits_moved` trigger; 005 adds the delete functions). A migration test (section 6) checks the live schema matches what the code expects.
+- **Isolation:** each test file calls `setupTestData()` (`tests/integration/helpers.ts`), which gives it a `TEST-<random>-` prefix for client names and, after each test, deletes those clients and everything under them (invoices, notes, agreements, jobs, properties), children before parents, because most foreign keys do not cascade. After each file, any `TEST-` client over an hour old is swept too (left by a crashed run; newer ones may belong to a run in progress elsewhere). Files run one at a time (`fileParallelism: false`) since they share one database.
+- Server actions call `redirect()` and `revalidatePath()`. `tests/integration/setup.ts` mocks `next/cache` as no-ops and makes `redirect()` throw a `TestRedirect`; `expectRedirect(action)` returns the URL it redirected to. `server-only` is aliased to its empty module.
+- Integration test files are named `*.int.test.ts` and live in `tests/integration/`; `npm test` excludes them.
+- Scripts: `npm test` (unit), `npm run test:int` (integration); `npm run test:e2e` to add with stage 4.
 
 ## 4. Gaps found in the existing code
 
@@ -41,10 +42,10 @@ These are the first things tests should pin down, and some are likely bugs.
 | # | Where | Observation | Suggested test or fix |
 |---|---|---|---|
 | G1 | `lib/invoices/calc.ts` | No rounding to cents. Tax and discounts are floating-point and unrounded. The document shows each line rounded, so displayed lines can add up to a different total than shown. | Unit tests with awkward values (e.g. 3 × 19.99 with 7% tax, 33.33% discount). Decide a rounding rule, then lock it in. |
-| G2 | `app/invoices/actions.ts` `createInvoice` | `Number("")` is 0, so a blank tax-rate field silently means 0% tax. A non-number gives NaN. | Integration test: blank and non-numeric tax rate. Expected behaviour must be decided (default 7%, or reject). |
-| G3 | `addLineItem` | `qty`, `unit_price`, `discount_pct` are not validated. NaN, negatives and discounts over 100 are accepted. | Tests for each, plus the rejection rule. |
-| G4 | `updateInvoiceStatus` | Accepts any string. `invoices.status` has no CHECK constraint. Phase 4 adds `void`. | Test that unknown statuses are rejected. Add a CHECK in the Phase 4 migration. |
-| G5 | `deleteLineItem` | Does not check the line belongs to the invoice passed in. | Test: delete with a mismatched invoice id must not delete. |
+| G2 | `app/invoices/actions.ts` `createInvoice` | `Number("")` is 0, so a blank tax-rate field silently means 0% tax. A non-number gives NaN. | **Partly fixed in Phase 4:** editing an invoice (`parseInvoiceHeaderForm`) rejects a blank, non-numeric or out-of-range tax rate. `createInvoice` is unchanged until Phase 5 sets the default tax rate in settings. |
+| G3 | `addLineItem` | `qty`, `unit_price`, `discount_pct` are not validated. NaN, negatives and discounts over 100 are accepted. | **Fixed in Phase 4:** `parseLineItemForm` (qty above 0, price 0 or more with at most 2 decimals, discount 0–100). Unit and integration tests. |
+| G4 | `updateInvoiceStatus` | Accepts any string. `invoices.status` has no CHECK constraint. Phase 4 adds `void`. | **Fixed in Phase 4:** replaced by `changeInvoiceStatus` with the rules in `lib/invoices/status.ts`; migration 005 adds the CHECK. |
+| G5 | `deleteLineItem` | Does not check the line belongs to the invoice passed in. | **Fixed in Phase 4:** delete and edit match on both ids. Integration test. |
 | G6 | `lib/invoices/generate.ts` | Address split on the first comma. A job with no property gives a blank address. | Unit test `splitAddress` edge cases; integration test an invoice with no job. |
 | G7 | Whole app | No authentication. Every server action is reachable by anyone who can reach the app. | Not testable yet. Flagged in brief Phase 6. Add an auth test when auth exists. |
 
@@ -139,13 +140,14 @@ Run server actions and queries against the test project.
 **Phase 4 (highest priority, data-loss rules)**
 - Client with invoices: delete is blocked with the "set to Past Client" message; nothing removed.
 - Client without invoices: delete removes the client and its properties, jobs, notes and agreements, and no other client's rows.
-- Job referenced by an invoice: behaviour matches the approach chosen in Phase 4 (block or unlink), and the invoice survives.
-- Invoice void: status becomes `void`, and it is excluded from the dashboard unpaid count. The row remains.
-- Invoice hard delete: line items cascade; other invoices are untouched; the next new invoice number continues (gap is allowed, no reuse).
+- Job referenced by an invoice: delete is blocked and Archive is offered instead; archiving hides it from active lists, and the job and invoice survive.
+- Invoice void and uncollectible: status changes with a reason and date, and it is excluded from unpaid totals and the dashboard. The row and its line items remain.
+- Invoices are never hard-deleted: there is no delete action, and the next new invoice number continues.
 - Invoice edit: header fields update; line item edit recomputes totals.
 - Note edit and delete work and trigger Last Contact recompute.
 - G3, G4, G5 tests: invalid line values, unknown status, mismatched ids.
 - Every delete action tested twice: once on the intended row, once to prove a neighbour row is untouched.
+- Built in `tests/integration/deletes.int.test.ts` (deletes, archive, migration 005 constraints) and `edits.int.test.ts` (notes, invoice status, header and line items). Property edit/delete and agreement delete (blocked by a done visit or any extra) are covered there too.
 
 **Invoice document**
 - `generateInvoiceDocx` returns a non-empty buffer and `invoice-<n>.docx` for: normal invoice; no job (blank address); zero line items; many lines; special characters (`&`, `<`, apostrophes) in names and descriptions.
@@ -181,11 +183,11 @@ Plus a **smoke test:** every route returns 200 with an empty database (the `/cli
 
 Run lint, build and the unit tests before every commit. Run integration tests before merging a phase. E2E before handing a build to Robbie.
 
-**CI (GitHub Actions):** `.github/workflows/ci.yml` runs the unit tests, lint and build on every PR into `master` and every push to `master`. It uses placeholder Supabase env vars, because the build only needs them to exist and never queries the database. When stage 3 lands, add a CI step for `npm run test:int` with the test project's URL and key stored as GitHub repository secrets (never the dev or client project). E2E stays local for now.
+**CI (GitHub Actions):** `.github/workflows/ci.yml` runs the unit tests, lint and build on every PR into `master` and every push to `master`. It uses placeholder Supabase env vars, because the build only needs them to exist and never queries the database. Near the end of Phase 4, once the delete rules have integration tests worth gating on, add a CI step for `npm run test:int` with the test project's URL and key stored as GitHub repository secrets (never the dev or client project). E2E stays local for now.
 
 ## 10. Open items
 
 - Rounding rule for money (G1) and tax-rate validation (G2).
 - Which `invoices.status` values are allowed (G4).
-- Name and project ref of the second Supabase project, to put in the safety allow-list.
+- ~~Name and project ref of the second Supabase project, to put in the safety allow-list.~~ Done: `hhuurggodtlqfjqnowzo`, in `tests/integration/guard.ts`.
 - ~~Whether to run tests automatically on push (GitHub Actions) once the repo is hosted.~~ Decided: yes. Unit tests, lint and build run in CI (see section 9).

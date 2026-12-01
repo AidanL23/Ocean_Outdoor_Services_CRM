@@ -15,8 +15,8 @@ import { calendarDate } from "@/lib/contact/last-contact";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
 import { supabase } from "@/lib/supabase/server";
 import { getExtraServices } from "@/lib/settings";
-import { groupVisitsAndExtras } from "@/lib/agreements/visits";
-import { endAgreement, renewAgreement } from "../actions";
+import { canDeleteAgreement, groupVisitsAndExtras } from "@/lib/agreements/visits";
+import { deleteAgreement, endAgreement, renewAgreement } from "../actions";
 import { AddVisitOrExtra, ExtraLine, VisitItem } from "./visits";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +55,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
   const billed = a.monthly_price !== null && a.billing_months !== null ? Number(a.monthly_price) * a.billing_months : null;
   const term = { startDate: a.start_date, endDate: a.end_date };
   const extraOptions = extraServices.filter((e) => e.active);
+  const canDelete = canDeleteAgreement(visits, extras.length);
   // Dates the schedule gives; any other visit was added or moved by hand.
   const scheduled = new Set(
     generateVisits(
@@ -128,6 +129,14 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
               label="End"
               question="End this agreement? It stays on record as Ended."
               confirmLabel="End agreement"
+            />
+          )}
+          {canDelete && (
+            <ConfirmButton
+              action={deleteAgreement.bind(null, id)}
+              label="Delete"
+              question="Delete this agreement with its schedule and visits? This can't be undone."
+              confirmLabel="Delete agreement"
             />
           )}
         </div>

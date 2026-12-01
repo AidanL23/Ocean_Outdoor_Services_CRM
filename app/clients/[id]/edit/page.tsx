@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { updateClient } from "@/app/clients/actions";
-import { Card } from "@/components/ui/card";
+import { deleteClient, updateClient } from "@/app/clients/actions";
+import { Card, CardTitle } from "@/components/ui/card";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { clientUsage } from "@/lib/clients/usage";
+import { listJoin, plural } from "@/lib/utils";
 import { Input, Label, FieldGroup } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { ClientStatusSelect } from "@/components/client-status-select";
@@ -20,6 +23,14 @@ export default async function EditClientPage({
     .single();
 
   if (!client) notFound();
+
+  const usage = await clientUsage(client.id);
+  const removes = listJoin([
+    usage.properties && plural(usage.properties, "property", "properties"),
+    usage.jobs && plural(usage.jobs, "job"),
+    usage.notes && plural(usage.notes, "note"),
+    usage.agreements && plural(usage.agreements, "agreement"),
+  ]);
 
   return (
     <div className="max-w-lg">
@@ -43,6 +54,23 @@ export default async function EditClientPage({
           />
           <Button type="submit">Save Changes</Button>
         </form>
+      </Card>
+
+      <Card className="mt-6">
+        <CardTitle>Delete Client</CardTitle>
+        {usage.invoices > 0 ? (
+          <p className="text-sm text-gray-600">
+            {client.name} has {plural(usage.invoices, "invoice")}, so they can&apos;t be deleted.
+            Set their status to Past Client instead.
+          </p>
+        ) : (
+          <ConfirmButton
+            action={deleteClient.bind(null, client.id)}
+            label="Delete client"
+            question={`Delete ${client.name}${removes ? ` and their ${removes}` : ""}? This can't be undone.`}
+            confirmLabel="Delete client"
+          />
+        )}
       </Card>
     </div>
   );

@@ -6,6 +6,9 @@ import { LinkButton } from "@/components/ui/button";
 import { ActivityNotes, ActivityNoteForm, ACTIVITY_NOTE_COLUMNS } from "@/components/activity-log";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { addActivityNote } from "@/app/clients/actions";
+import { archiveJob, unarchiveJob } from "@/app/jobs/actions";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ARCHIVED_JOB_STATUS } from "@/lib/jobs/status";
 
 export default async function JobDetailPage({
   params,
@@ -56,6 +59,13 @@ export default async function JobDetailPage({
           <LinkButton href={`/jobs/${job.id}/edit`} variant="secondary">
             Edit
           </LinkButton>
+          <form
+            action={(job.status === ARCHIVED_JOB_STATUS ? unarchiveJob : archiveJob).bind(null, job.id)}
+          >
+            <SubmitButton variant="secondary" pendingLabel="Saving…">
+              {job.status === ARCHIVED_JOB_STATUS ? "Unarchive" : "Archive"}
+            </SubmitButton>
+          </form>
         </div>
       </div>
 

@@ -8,6 +8,7 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 
 - Next.js 16 (App Router, server actions), React 19, Tailwind v4, Supabase (Postgres), Vitest.
 - `npm run dev` · `npm test` · `npm run lint` · `npm run build`
+- `npm run test:int` runs integration tests (`tests/integration/*.int.test.ts`) against the separate **test** Supabase project from `.env.test.local`; a guard refuses any other project. See `docs/test-plan.md` section 3.
 - `npm run backup` → `npm run backup:sql` exports a database's data (used for Robbie's handover).
 - CI (`.github/workflows/ci.yml`) runs test, lint and build on every PR into `master`. `master` is protected: changes go in through a PR, and that check must pass.
 
@@ -19,7 +20,7 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 
 ## Database rules
 
-- Never connect to the database or use the Supabase CLI. Every schema change is a new file `supabase/migrations/NNN_description.sql`, which the user runs in the Supabase SQL Editor. Don't assume a migration has run until the user confirms.
+- Never connect to the dev database or Robbie's, or use the Supabase CLI. Integration tests (`npm run test:int`) against the separate test project are fine. Every schema change is a new file `supabase/migrations/NNN_description.sql`, which the user runs in the Supabase SQL Editor. Don't assume a migration has run until the user confirms.
 - Migrations must be safe to re-run and should fail loudly (and roll back) on unexpected data rather than silently changing it.
 - Prefer views for derived values (e.g. Last Contact) over stored columns that need syncing. Create views `with (security_invoker = true)`.
 - After a schema change, update `lib/supabase/types.ts` to match.

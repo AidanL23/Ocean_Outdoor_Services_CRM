@@ -134,3 +134,11 @@ export function groupVisitsAndExtras<V extends DatedVisit, E extends DatedExtra>
     };
   });
 }
+
+/**
+ * An agreement can be deleted until work is recorded on it: no visit marked done and no
+ * extras logged. Otherwise it is ended. delete_agreement() (migration 005) enforces it.
+ */
+export function canDeleteAgreement(visits: readonly { status: string }[], extraCount: number): boolean {
+  return extraCount === 0 && !visits.some((v) => v.status === ("done" satisfies VisitStatus));
+}

@@ -176,6 +176,19 @@ export async function endAgreement(agreementId: string) {
 }
 
 /**
+ * Deletes an agreement with its schedule, tasks and visits, then opens the client.
+ * Refused once a visit is marked done or an extra is logged (end it instead).
+ */
+export async function deleteAgreement(agreementId: string) {
+  const { data: clientId, error } = await supabase.rpc("delete_agreement", {
+    p_agreement_id: agreementId,
+  });
+  if (error) throw new Error(error.message);
+  revalidateAgreement(clientId, agreementId);
+  redirect(`/clients/${clientId}`);
+}
+
+/**
  * Copies an agreement as a new draft for the same dates next year (see renewalInput),
  * then opens it for editing. An agreement is renewed only once: if a renewal already
  * exists, it opens that one instead of making another.

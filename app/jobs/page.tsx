@@ -3,16 +3,29 @@ import { supabase } from "@/lib/supabase/server";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { LinkButton } from "@/components/ui/button";
+import { ARCHIVED_JOB_STATUS } from "@/lib/jobs/status";
+import { plural } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export default async function JobsPage() {
-  const { data: jobs, error } = await supabase
+export default async function JobsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const { archived } = await searchParams;
+  const showArchived = archived === "1";
+
+  const { data: allJobs, error } = await supabase
     .from("jobs")
     .select("id, title, status, clients(name)")
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(error.message);
+
+  // Archived jobs are hidden unless asked for; they stay on the client page.
+  const archivedCount = allJobs.filter((j) => j.status === ARCHIVED_JOB_STATUS).length;
+  const jobs = showArchived ? allJobs : allJobs.filter((j) => j.status !== ARCHIVED_JOB_STATUS);
 
   return (
     <div>
@@ -22,7 +35,7 @@ export default async function JobsPage() {
       </div>
 
       {jobs.length === 0 ? (
-        <p className="text-sm text-gray-500">No jobs yet.</p>
+        <p className="text-sm text-gray-500">{archivedCount > 0 ? "No jobs besides archived ones." : "No jobs yet."}</p>
       ) : (
         <Table>
           <Thead>
@@ -49,6 +62,17 @@ export default async function JobsPage() {
             ))}
           </tbody>
         </Table>
+      )}
+
+      {archivedCount > 0 && (
+        <p className="mt-4 text-sm">
+          <Link
+            href={showArchived ? "/jobs" : "/jobs?archived=1"}
+            className="text-emerald-700 hover:underline"
+          >
+            {showArchived ? "Hide archived jobs" : `Show ${plural(archivedCount, "archived job")}`}
+          </Link>
+        </p>
       )}
     </div>
   );
