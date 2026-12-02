@@ -154,7 +154,7 @@ Run server actions and queries against the test project.
 - A project's invoices are P1087, P1087-2, P1087-3 (a void one keeps its number); an invoice with no project gets the next M number; an imported M number moves the next one past it.
 - An invoice's number, client and project can't change (database trigger); editing the header leaves them alone.
 - New and edited invoices reject a blank or invalid tax rate (G2).
-- Settings: a next P or M number at or below one already used is refused; the company profile saves and shows in the header; a logo uploads to the private `branding` bucket, and removing it deletes the file; a non-image logo is refused.
+- Settings: a next P or M number at or below one already used is refused, by the database itself (migration 007, so no row limit or timing gap); a settings form left open while numbers were used saves its other fields without moving a next number back; the company profile saves and shows in the header; a logo uploads to the private `branding` bucket, and removing it deletes the file; a non-image logo is refused.
 - Built in `tests/integration/numbering.int.test.ts` (and the G2 cases in `edits.int.test.ts`).
 
 **Invoice document**

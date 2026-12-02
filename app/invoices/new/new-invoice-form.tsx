@@ -5,6 +5,7 @@ import { Input, Textarea, Select, Label, FieldGroup } from "@/components/ui/fiel
 import { Button } from "@/components/ui/button";
 import { createInvoice, type InvoiceFormState } from "@/app/invoices/actions";
 import { keepOnError, type Kept } from "@/lib/form-state";
+import { addDays, isYmd } from "@/lib/agreements/schedule";
 
 type Project = { id: string; title: string; client_id: string | null; project_number: number };
 
@@ -19,7 +20,14 @@ export function NewInvoiceForm({
 }: {
   clients: { id: string; name: string }[];
   projects: Project[];
-  defaults: { client_id: string; job_id: string; invoice_date: string; due_date: string; tax_rate: number };
+  defaults: {
+    client_id: string;
+    job_id: string;
+    invoice_date: string;
+    due_date: string;
+    due_days: number;
+    tax_rate: number;
+  };
 }) {
   const [clientId, setClientId] = useState(defaults.client_id);
   const [jobId, setJobId] = useState(
@@ -31,6 +39,17 @@ export function NewInvoiceForm({
   );
   const v = state.values;
   const clientProjects = projects.filter((p) => p.client_id === clientId);
+
+  // The due date follows the invoice date (due days from settings) until it's set by hand.
+  const [invoiceDate, setInvoiceDate] = useState(defaults.invoice_date);
+  const [dueDate, setDueDate] = useState(defaults.due_date);
+  const [dueDateChosen, setDueDateChosen] = useState(false);
+
+  function chooseInvoiceDate(date: string) {
+    setInvoiceDate(date);
+    // Not while the year is still being typed (0002-12-20, 0020-12-20, ...).
+    if (!dueDateChosen && isYmd(date) && /^[1-9]/.test(date)) setDueDate(addDays(date, defaults.due_days));
+  }
 
   function chooseClient(id: string) {
     setClientId(id);
@@ -67,11 +86,27 @@ export function NewInvoiceForm({
       </FieldGroup>
       <FieldGroup>
         <Label htmlFor="invoice_date">Invoice Date</Label>
-        <Input id="invoice_date" name="invoice_date" type="date" required defaultValue={v?.invoice_date ?? defaults.invoice_date} />
+        <Input
+          id="invoice_date"
+          name="invoice_date"
+          type="date"
+          required
+          value={invoiceDate}
+          onChange={(e) => chooseInvoiceDate(e.target.value)}
+        />
       </FieldGroup>
       <FieldGroup>
         <Label htmlFor="due_date">Due Date</Label>
-        <Input id="due_date" name="due_date" type="date" defaultValue={v?.due_date ?? defaults.due_date} />
+        <Input
+          id="due_date"
+          name="due_date"
+          type="date"
+          value={dueDate}
+          onChange={(e) => {
+            setDueDate(e.target.value);
+            setDueDateChosen(true);
+          }}
+        />
       </FieldGroup>
       <FieldGroup>
         <Label htmlFor="tax_rate">Tax Rate (0.07 = 7%)</Label>

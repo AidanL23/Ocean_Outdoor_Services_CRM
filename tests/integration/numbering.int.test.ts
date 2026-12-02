@@ -1,4 +1,4 @@
-// Phase 5: company settings and P/M numbering (docs/test-plan.md section 6). Needs migration 006.
+// Phase 5: company settings and P/M numbering (docs/test-plan.md section 6). Needs migrations 006 and 007.
 import { describe, expect, it } from "vitest";
 import { changeInvoiceStatus, createInvoice } from "@/app/invoices/actions";
 import { removeLogo, saveCompanyProfile, saveDocumentSettings, uploadLogo } from "@/app/settings/actions";
@@ -129,6 +129,32 @@ describe("settings", () => {
 
     expect(await getCompanySettings()).toEqual(settings);
     expect(await saveDocumentSettings(noPrev, documentForm(settings))).toEqual({ error: null, saved: true });
+  });
+
+  it("refuses a used next number in the database too (migration 007)", async () => {
+    const clientId = await makeClient(t.name("Next numbers in the database"));
+    const usedM = Number((await invoiceNumber(await createdInvoice(clientId))).slice(1));
+
+    const { error } = await supabase.from("app_settings").update({ next_maintenance_number: usedM }).eq("id", true);
+    expect(error?.message).toBe(
+      `M${usedM} is already used, so the next maintenance invoice number must be ${usedM + 1} or more.`
+    );
+  });
+
+  it("doesn't move a next number back from a form left open while numbers were used", async () => {
+    const clientId = await makeClient(t.name("Stale settings form"));
+    const loaded = await getCompanySettings();
+    await makeJob(clientId);
+    await createdInvoice(clientId);
+    const now = await getCompanySettings();
+
+    // The form still shows the numbers it was loaded with; only the other fields are saved.
+    const stale = documentForm(loaded, {
+      loaded_next_project_number: String(loaded.next_project_number),
+      loaded_next_maintenance_number: String(loaded.next_maintenance_number),
+    });
+    expect(await saveDocumentSettings(noPrev, stale)).toEqual({ error: null, saved: true });
+    expect(await getCompanySettings()).toEqual(now);
   });
 
   it("saves the company profile, which the header shows", async () => {

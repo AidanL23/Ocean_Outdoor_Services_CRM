@@ -11,10 +11,9 @@ import {
   submittedListValues,
 } from "@/lib/agreements/service-lists";
 import {
-  highestMaintenanceNumber,
+  documentSettingsChanges,
   LOGO_TYPES,
   logoError,
-  nextNumberError,
   parseCompanyProfileForm,
   parseDocumentSettingsForm,
 } from "@/lib/company/profile";
@@ -163,29 +162,12 @@ export async function saveDocumentSettings(
 ): Promise<SettingsFormState> {
   const parsed = parseDocumentSettingsForm(formData);
   if (!parsed.ok) return { error: parsed.error, saved: false };
-  const settings = parsed.value;
 
-  // The next numbers must come after every number already used.
-  const [{ data: lastProject, error: projectError }, { data: maintenance, error: maintenanceError }] =
-    await Promise.all([
-      supabase.from("jobs").select("project_number").order("project_number", { ascending: false }).limit(1).maybeSingle(),
-      supabase.from("invoices").select("number").like("number", "M%"),
-    ]);
-  if (projectError) return { error: projectError.message, saved: false };
-  if (maintenanceError) return { error: maintenanceError.message, saved: false };
-  const numberError =
-    nextNumberError("project", "P", settings.next_project_number, lastProject?.project_number ?? 0) ??
-    nextNumberError(
-      "maintenance invoice",
-      "M",
-      settings.next_maintenance_number,
-      highestMaintenanceNumber(maintenance.map((i) => i.number))
-    );
-  if (numberError) return { error: numberError, saved: false };
-
+  // A next number already used is refused by the database (migration 007), with a message
+  // such as "P1087 is already used, so the next project number must be 1088 or more."
   const { error } = await supabase
     .from("app_settings")
-    .update({ ...settings, updated_at: new Date().toISOString() })
+    .update({ ...documentSettingsChanges(parsed.value, formData), updated_at: new Date().toISOString() })
     .eq("id", true);
   if (error) return { error: error.message, saved: false };
 

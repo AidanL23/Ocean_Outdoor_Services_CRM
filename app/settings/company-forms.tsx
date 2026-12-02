@@ -83,7 +83,7 @@ export function CompanyProfileForm({ settings }: { settings: CompanySettings }) 
       </div>
       <TextField
         name="sender_email"
-        label="Sender email (documents are emailed from this address, Phase 9)"
+        label="Sender email (estimates and invoices will be emailed from this address)"
         value={settings.sender_email}
         typed={v}
         type="email"
@@ -189,6 +189,9 @@ export function DocumentSettingsForm({ settings }: { settings: CompanySettings }
           required
         />
       </div>
+      {/* The next numbers as loaded: only one changed on the form is saved. */}
+      <input type="hidden" name="loaded_next_project_number" value={settings.next_project_number} />
+      <input type="hidden" name="loaded_next_maintenance_number" value={settings.next_maintenance_number} />
       <SaveRow state={state} />
     </form>
   );

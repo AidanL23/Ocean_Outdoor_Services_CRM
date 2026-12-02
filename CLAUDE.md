@@ -16,6 +16,7 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 
 - Work comes from the client change brief, which lives **outside the repo** at `../Brefis/robbie_CRM_change_brief.md`. Do **one phase at a time**. Don't start the next phase until told.
 - At the end of each phase, stop and report: what changed, SQL to run, how to test it in the app, and any open questions.
+- Every phase follows these steps in order, without skipping any: build → the user runs the migrations and checks it in the app → **code review** (`/code-review`; report the findings and fix only what the user agrees to; the user re-checks the fixes in the app) → commit → push → the user opens the PR → `npm test`, `npm run lint` and `npm run build` pass → merge. When the user asks to commit, first make sure the code review has been done; if it hasn't, say so and do it first.
 - When the user asks to circle back to something later, add it at once to the **Reminders** table under "Open items" in the change brief. Check that table at the start and end of every phase and before each phase's commit or PR, and raise anything due yourself.
 - Questions for Robbie go through the user. Keep them few: pick sensible defaults for minor points, list those defaults, and only ask what can't be reasonably assumed.
 
