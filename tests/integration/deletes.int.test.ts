@@ -1,7 +1,7 @@
 // Phase 4 delete and archive rules (docs/test-plan.md section 6). Needs migration 005.
 import { describe, expect, it } from "vitest";
 import { deleteClient, deleteProperty, updateProperty } from "@/app/clients/actions";
-import { archiveJob, deleteJob, unarchiveJob, updateJob } from "@/app/jobs/actions";
+import { archiveJob, deleteJob, unarchiveJob, updateJob } from "@/app/projects/actions";
 import { deleteAgreement } from "@/app/agreements/actions";
 import { supabase } from "@/lib/supabase/server";
 import { expectRedirect, setupTestData } from "./helpers";
@@ -176,7 +176,7 @@ describe("jobs", () => {
     const jobId = await makeJob(clientId);
 
     await expect(updateJob(jobId, form({ title: "Renamed", status: "done" }))).rejects.toThrow(
-      "Invalid job status"
+      "Invalid project status"
     );
     expect(await findRow("jobs", jobId)).toMatchObject({ title: "Test job", status: "estimate" });
   });

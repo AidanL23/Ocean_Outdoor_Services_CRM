@@ -1,5 +1,12 @@
 import { Card, CardTitle } from "@/components/ui/card";
-import { getContactThresholds, getExtraServices, getServiceTasks, getServiceTypes } from "@/lib/settings";
+import {
+  getCompanySettings,
+  getContactThresholds,
+  getExtraServices,
+  getServiceTasks,
+  getServiceTypes,
+} from "@/lib/settings";
+import { CompanyProfileForm, DocumentSettingsForm, LogoForm } from "./company-forms";
 import { ThresholdsForm } from "./thresholds-form";
 import { ExtraServicesList, ServiceTasksList, ServiceTypesList } from "./service-lists";
 import { saveExtraService, saveServiceTask, saveServiceType } from "./actions";
@@ -7,7 +14,8 @@ import { saveExtraService, saveServiceTask, saveServiceType } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const [thresholds, serviceTypes, serviceTasks, extraServices] = await Promise.all([
+  const [company, thresholds, serviceTypes, serviceTasks, extraServices] = await Promise.all([
+    getCompanySettings(),
     getContactThresholds(),
     getServiceTypes(),
     getServiceTasks(),
@@ -18,6 +26,32 @@ export default async function SettingsPage() {
     <div>
       <h1 className="mb-6 text-xl font-semibold text-gray-900">Settings</h1>
       <div className="space-y-6">
+        <Card>
+          <CardTitle>Company</CardTitle>
+          <p className="mb-4 text-sm text-gray-600">
+            Shown in the header of every page, and on estimates, invoices and contracts once they
+            become PDFs.
+          </p>
+          <CompanyProfileForm settings={company} />
+        </Card>
+
+        <Card>
+          <CardTitle>Logo</CardTitle>
+          <p className="mb-4 text-sm text-gray-600">PNG, JPEG or WebP, up to 2 MB.</p>
+          <LogoForm logoPath={company.logo_path} />
+        </Card>
+
+        <Card>
+          <CardTitle>Documents and numbering</CardTitle>
+          <p className="mb-4 text-sm text-gray-600">
+            A new invoice starts with the default tax rate and is due this many days after its
+            date. A new project gets the next P number, and its invoices share it (P1087, then
+            P1087-2). An invoice with no project is a maintenance invoice and gets the next M
+            number. The next numbers can&apos;t go back to a number already used.
+          </p>
+          <DocumentSettingsForm settings={company} />
+        </Card>
+
         <Card>
           <CardTitle>Last Contact colours</CardTitle>
           <p className="mb-4 text-sm text-gray-600">

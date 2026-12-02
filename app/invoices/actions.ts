@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase/server";
 import { isInvoiceLocked } from "@/lib/invoices/status";
 import {
+  parseInvoiceDetailsForm,
   parseInvoiceHeaderForm,
   parseLineItemForm,
   parseStatusChangeForm,
@@ -16,34 +17,30 @@ export type InvoiceFormState = { error: string | null; saved?: boolean };
 const SAVED: InvoiceFormState = { error: null, saved: true };
 const failed = (error: string): InvoiceFormState => ({ error });
 
-export async function createInvoice(formData: FormData) {
-  const clientId = String(formData.get("client_id") ?? "");
-  const jobId = String(formData.get("job_id") ?? "") || null;
-  const invoiceDate = String(formData.get("invoice_date") ?? "") || undefined;
-  const dueDate = String(formData.get("due_date") ?? "") || null;
-  const message = String(formData.get("message") ?? "").trim() || null;
-  const taxRate = Number(formData.get("tax_rate") ?? 0.07);
+/**
+ * A new invoice. The database numbers it (migration 006): after its project (P1087,
+ * P1087-2, ...), or the next M number when it has no project. Its client and project
+ * can't change afterwards, so its number never does.
+ */
+export async function createInvoice(_prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
+  const parsed = parseInvoiceHeaderForm(formData);
+  if (!parsed.ok) return failed(parsed.error);
+  const invoice = parsed.value;
 
-  if (!clientId) throw new Error("Client is required");
-  if (jobId) await checkJobOfClient(jobId, clientId);
+  if (invoice.job_id) {
+    try {
+      await checkJobOfClient(invoice.job_id, invoice.client_id);
+    } catch (e) {
+      return failed(e instanceof Error ? e.message : String(e));
+    }
+  }
 
-  const { data, error } = await supabase
-    .from("invoices")
-    .insert({
-      client_id: clientId,
-      job_id: jobId,
-      invoice_date: invoiceDate,
-      due_date: dueDate,
-      message,
-      tax_rate: taxRate,
-    })
-    .select("id")
-    .single();
+  const { data, error } = await supabase.from("invoices").insert(invoice).select("id").single();
+  if (error) return failed(error.message);
 
-  if (error) throw new Error(error.message);
-
+  revalidatePath("/");
   revalidatePath("/invoices");
-  revalidatePath(`/clients/${clientId}`);
+  revalidatePath(`/clients/${invoice.client_id}`);
   redirect(`/invoices/${data.id}`);
 }
 
@@ -56,7 +53,7 @@ async function checkJobOfClient(jobId: string, clientId: string) {
     .eq("client_id", clientId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!data) throw new Error("That job belongs to another client. Choose one of this client's jobs, or no job.");
+  if (!data) throw new Error("That project belongs to another client. Choose one of this client's projects, or none.");
 }
 
 /** The invoice's status and client, or why it can't be changed (missing or void). */
@@ -81,7 +78,7 @@ function revalidateInvoice(invoiceId: string, clientIds: (string | null)[]) {
   for (const id of new Set(clientIds)) if (id) revalidatePath(`/clients/${id}`);
 }
 
-/** Editing the header: client, job, dates, tax rate and message. Not on a void invoice. */
+/** Editing the header: dates, tax rate and message (not the client or project). Not on a void invoice. */
 export async function updateInvoice(
   invoiceId: string,
   _prev: InvoiceFormState,
@@ -89,17 +86,9 @@ export async function updateInvoice(
 ): Promise<InvoiceFormState> {
   const found = await editableInvoice(invoiceId);
   if ("error" in found) return failed(found.error);
-  const parsed = parseInvoiceHeaderForm(formData);
+  const parsed = parseInvoiceDetailsForm(formData);
   if (!parsed.ok) return failed(parsed.error);
   const header = parsed.value;
-
-  if (header.job_id) {
-    try {
-      await checkJobOfClient(header.job_id, header.client_id);
-    } catch (e) {
-      return failed(e instanceof Error ? e.message : String(e));
-    }
-  }
 
   // Only if its status didn't change meanwhile, so a just-voided invoice isn't edited.
   const { data, error } = await supabase
@@ -112,7 +101,7 @@ export async function updateInvoice(
   if (error) return failed(error.message);
   if (!data) return failed("This invoice was just changed. Reload the page.");
 
-  revalidateInvoice(invoiceId, [found.invoice.client_id, header.client_id]);
+  revalidateInvoice(invoiceId, [found.invoice.client_id]);
   redirect(`/invoices/${invoiceId}`);
 }
 

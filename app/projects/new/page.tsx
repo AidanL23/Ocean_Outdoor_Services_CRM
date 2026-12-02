@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase/server";
-import { createJob } from "@/app/jobs/actions";
+import { createJob } from "@/app/projects/actions";
 import { Card } from "@/components/ui/card";
 import { Input, Textarea, Select, Label, FieldGroup } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ export default async function NewJobPage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-6 text-xl font-semibold text-gray-900">New Job</h1>
+      <h1 className="mb-6 text-xl font-semibold text-gray-900">New Project</h1>
       <Card>
         <form action={createJob}>
           <FieldGroup>
@@ -72,7 +72,7 @@ export default async function NewJobPage({
             <Label htmlFor="scope_of_work">Scope of Work</Label>
             <Textarea id="scope_of_work" name="scope_of_work" rows={3} />
           </FieldGroup>
-          <Button type="submit">Create Job</Button>
+          <Button type="submit">Create Project</Button>
         </form>
       </Card>
     </div>

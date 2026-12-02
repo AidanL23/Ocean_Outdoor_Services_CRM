@@ -25,7 +25,7 @@ export default async function EditPropertyPage({
 
   const usage = await propertyUsage(property.id);
   const usedBy = listJoin([
-    usage.jobs && plural(usage.jobs, "job"),
+    usage.jobs && plural(usage.jobs, "project"),
     usage.agreements && plural(usage.agreements, "agreement"),
   ]);
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav } from "@/components/nav";
+import { getBranding } from "@/lib/settings";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,10 +14,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "Ocean Outdoor Services CRM",
-  description: "Clients, jobs, and invoices for Ocean Outdoor Services",
-};
+// Every page shows the company name and logo from settings, read on each request.
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { name } = await getBranding();
+  return {
+    title: name ? `${name} CRM` : "CRM",
+    description: name ? `Clients, projects and invoices for ${name}` : "Clients, projects and invoices",
+  };
+}
 
 export default function RootLayout({
   children,

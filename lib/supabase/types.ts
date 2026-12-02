@@ -226,18 +226,54 @@ export type Database = {
       }
       app_settings: {
         Row: {
+          company_name: string
+          company_address: string
+          company_phone: string
+          company_email: string
+          sender_email: string
+          payment_instructions: string
+          logo_path: string | null
+          default_tax_rate: number
+          estimate_valid_days: number
+          invoice_due_days: number
+          next_project_number: number
+          next_maintenance_number: number
           id: boolean
           last_contact_green_days: number
           last_contact_yellow_days: number
           updated_at: string
         }
         Insert: {
+          company_name?: string
+          company_address?: string
+          company_phone?: string
+          company_email?: string
+          sender_email?: string
+          payment_instructions?: string
+          logo_path?: string | null
+          default_tax_rate?: number
+          estimate_valid_days?: number
+          invoice_due_days?: number
+          next_project_number?: number
+          next_maintenance_number?: number
           id?: boolean
           last_contact_green_days?: number
           last_contact_yellow_days?: number
           updated_at?: string
         }
         Update: {
+          company_name?: string
+          company_address?: string
+          company_phone?: string
+          company_email?: string
+          sender_email?: string
+          payment_instructions?: string
+          logo_path?: string | null
+          default_tax_rate?: number
+          estimate_valid_days?: number
+          invoice_due_days?: number
+          next_project_number?: number
+          next_maintenance_number?: number
           id?: boolean
           last_contact_green_days?: number
           last_contact_yellow_days?: number
@@ -356,6 +392,7 @@ export type Database = {
           invoice_number: number
           job_id: string | null
           message: string | null
+          number: string
           status: string
           status_date: string | null
           status_reason: string | null
@@ -370,6 +407,7 @@ export type Database = {
           invoice_number?: never
           job_id?: string | null
           message?: string | null
+          number?: string
           status?: string
           status_date?: string | null
           status_reason?: string | null
@@ -384,6 +422,7 @@ export type Database = {
           invoice_number?: never
           job_id?: string | null
           message?: string | null
+          number?: string
           status?: string
           status_date?: string | null
           status_reason?: string | null
@@ -411,6 +450,7 @@ export type Database = {
           client_id: string | null
           created_at: string | null
           id: string
+          project_number: number
           property_id: string | null
           scope_of_work: string | null
           status: string
@@ -420,6 +460,7 @@ export type Database = {
           client_id?: string | null
           created_at?: string | null
           id?: string
+          project_number?: number
           property_id?: string | null
           scope_of_work?: string | null
           status?: string
@@ -429,6 +470,7 @@ export type Database = {
           client_id?: string | null
           created_at?: string | null
           id?: string
+          project_number?: number
           property_id?: string | null
           scope_of_work?: string | null
           status?: string

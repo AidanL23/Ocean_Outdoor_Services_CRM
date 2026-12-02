@@ -26,7 +26,7 @@ export default async function DashboardPage() {
     ]);
 
   const stats = [
-    { label: "Active Jobs", value: activeJobs ?? 0, href: "/jobs" },
+    { label: "Active Projects", value: activeJobs ?? 0, href: "/projects" },
     { label: "Active Clients", value: activeClients ?? 0, href: "/clients?status=active" },
     { label: "Unpaid Invoices", value: unpaidInvoices ?? 0, href: "/invoices" },
   ];

@@ -32,3 +32,11 @@ export function splitAddress(address: string | null) {
   if (idx === -1) return { line1: address.trim(), line2: "" };
   return { line1: address.slice(0, idx).trim(), line2: address.slice(idx + 1).trim() };
 }
+
+/**
+ * An invoice's number as shown. New ones are P1087, P1087-2 or M11001 (migration 006);
+ * invoices from before Phase 5 kept their plain number, shown as #12.
+ */
+export function invoiceNumberLabel(number: string): string {
+  return /^\d+$/.test(number) ? `#${number}` : number;
+}

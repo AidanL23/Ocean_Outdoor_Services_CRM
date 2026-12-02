@@ -9,7 +9,7 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 - Next.js 16 (App Router, server actions), React 19, Tailwind v4, Supabase (Postgres), Vitest.
 - `npm run dev` · `npm test` · `npm run lint` · `npm run build`
 - `npm run test:int` runs integration tests (`tests/integration/*.int.test.ts`) against the separate **test** Supabase project from `.env.test.local`; a guard refuses any other project. See `docs/test-plan.md` section 3.
-- `npm run backup` → `npm run backup:sql` exports a database's data (used for Robbie's handover).
+- `npm run backup` → `npm run backup:sql` exports a database's data.
 - CI (`.github/workflows/ci.yml`) runs unit tests, integration tests (test project, via repository secrets), lint and build on every PR into `master`. `master` is protected: changes go in through a PR, and that check must pass.
 
 ## How work is planned
@@ -21,11 +21,11 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 
 ## Database rules
 
-- Never connect to the dev database or Robbie's, or use the Supabase CLI. Integration tests (`npm run test:int`) against the separate test project are fine. Every schema change is a new file `supabase/migrations/NNN_description.sql`, which the user runs in the Supabase SQL Editor. Don't assume a migration has run until the user confirms.
+- Never connect to the dev database or the production one, or use the Supabase CLI. Integration tests (`npm run test:int`) against the separate test project are fine. Every schema change is a new file `supabase/migrations/NNN_description.sql`, which the user runs in the Supabase SQL Editor. Don't assume a migration has run until the user confirms.
 - Migrations must be safe to re-run and should fail loudly (and roll back) on unexpected data rather than silently changing it.
 - Prefer views for derived values (e.g. Last Contact) over stored columns that need syncing. Create views `with (security_invoker = true)`.
 - After a schema change, update `lib/supabase/types.ts` to match.
-- Robbie's own database is migrated at handover by running every migration **before** starting the new code, so new code must cope with the state each migration leaves behind.
+- Robbie has no CRM database: his records are in a Google Sheet. At handover (Phase 8) the user creates the production Supabase project, builds the schema with every migration, and the sheet is imported into it.
 
 ## Code conventions
 
@@ -37,9 +37,9 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 
 ## Domain terms
 
-- **Projects:** one-off work, numbered `P####` (the estimate and invoice for a project share its number). The code and database currently call these `jobs`; the on-screen rename to "Projects" is planned in the change brief.
-- **Maintenance agreements:** recurring work (lawn care, leaf cleanup, etc.) with schedule parts, planned visits and a monthly or per-visit price. Visits are marked done or skipped (a recorded visit is never dropped by a schedule edit); **extras** (hedge trimming, pet waste fee) are logged on top without changing the price. The maintenance "estimate" is a contract generated from the agreement. Maintenance invoices are numbered `M#####`.
-- **Invoices** are voided or marked uncollectible, never hard-deleted. A project with an invoice is archived, not deleted.
+- **Projects:** one-off work, numbered `P####` (the estimate and invoice for a project share its number; a second invoice is `P####-2`). On screen and in the routes (`/projects`) they are Projects; the database table and the code (`lib/jobs`, `createJob`, …) still say `jobs`.
+- **Maintenance agreements:** recurring work (lawn care, leaf cleanup, etc.) with schedule parts, planned visits and a monthly or per-visit price. Visits are marked done or skipped (a recorded visit is never dropped by a schedule edit); **extras** (hedge trimming, pet waste fee) are logged on top without changing the price. The maintenance "estimate" is a contract generated from the agreement. Maintenance invoices are numbered `M#####`: an invoice with no project is a maintenance invoice.
+- **Invoices** are voided or marked uncollectible, never hard-deleted. A project with an invoice is archived, not deleted. The database numbers projects and invoices (migration 006 triggers); an invoice's number, client and project never change.
 - Estimates, invoices and contracts are rendered as HTML and turned into PDFs, styled after Robbie's V4 documents, with branding from settings.
 
 ## Git and pull requests

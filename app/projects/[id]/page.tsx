@@ -6,9 +6,10 @@ import { LinkButton } from "@/components/ui/button";
 import { ActivityNotes, ActivityNoteForm, ACTIVITY_NOTE_COLUMNS } from "@/components/activity-log";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { addActivityNote } from "@/app/clients/actions";
-import { archiveJob, unarchiveJob } from "@/app/jobs/actions";
+import { archiveJob, unarchiveJob } from "@/app/projects/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ARCHIVED_JOB_STATUS } from "@/lib/jobs/status";
+import { projectNumberLabel } from "@/lib/jobs/number";
 
 export default async function JobDetailPage({
   params,
@@ -36,7 +37,9 @@ export default async function JobDetailPage({
     <div>
       <div className="mb-6 flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">{job.title}</h1>
+          <h1 className="text-xl font-semibold text-gray-900">
+            <span className="text-gray-500">{projectNumberLabel(job.project_number)}</span> {job.title}
+          </h1>
           <div className="mt-1 flex items-center gap-2 text-sm text-gray-500">
             <StatusBadge status={job.status} />
             {job.clients && (
@@ -56,7 +59,7 @@ export default async function JobDetailPage({
               Generate Invoice
             </LinkButton>
           )}
-          <LinkButton href={`/jobs/${job.id}/edit`} variant="secondary">
+          <LinkButton href={`/projects/${job.id}/edit`} variant="secondary">
             Edit
           </LinkButton>
           <form

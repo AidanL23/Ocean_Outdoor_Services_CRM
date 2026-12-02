@@ -46,7 +46,7 @@ export async function generateInvoiceDocx(invoiceId: string) {
     client_name: invoice.clients?.name ?? "",
     address_line1: line1,
     address_line2: line2,
-    invoice_number: invoice.invoice_number,
+    invoice_number: invoice.number,
     invoice_date: formatLongDate(invoice.invoice_date),
     due_date: formatLongDate(invoice.due_date),
     message: invoice.message ?? "",
@@ -75,7 +75,7 @@ export async function generateInvoiceDocx(invoiceId: string) {
   });
 
   const buffer = doc.getZip().generate({ type: "nodebuffer" }) as Buffer;
-  const filename = `invoice-${invoice.invoice_number}.docx`;
+  const filename = `invoice-${invoice.number}.docx`;
 
   return { buffer, filename };
 }

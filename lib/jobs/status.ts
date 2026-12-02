@@ -28,6 +28,6 @@ export function isJobStatus(value: unknown): value is JobStatus {
 }
 
 export function parseJobStatus(value: FormDataEntryValue | null): JobStatus {
-  if (!isJobStatus(value)) throw new Error("Invalid job status");
+  if (!isJobStatus(value)) throw new Error("Invalid project status");
   return value;
 }

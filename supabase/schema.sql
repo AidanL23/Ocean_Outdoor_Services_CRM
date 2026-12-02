@@ -1,11 +1,12 @@
 -- robbie_CRM schema, reconstructed from information_schema and pg_constraint
 -- exports of the live Supabase project. Structure only, no data.
--- Current as of supabase/migrations/005_edit_delete.sql. Every migration is
+-- Current as of supabase/migrations/006_company_and_numbering.sql. Every migration is
 -- safe to re-run, so a database built from this file can still have them all applied.
 -- Not captured: RLS settings, functions and triggers (app uses the service-role key).
 -- save_service_agreement() is defined in migration 003 and replaced in 004; 004 also adds
 -- the trigger that moves a visit's extras with it (agreement_visits_moved). 005 adds
--- delete_client(), delete_job() and delete_agreement().
+-- delete_client(), delete_job() and delete_agreement(). 006 adds the triggers that number
+-- projects and invoices (jobs_project_number, invoices_number) and the "branding" Storage bucket.
 
 create table public.clients (
   id uuid primary key default gen_random_uuid(),
@@ -35,9 +36,11 @@ create table public.jobs (
     constraint jobs_status_check
     check (status in ('estimate', 'scheduled', 'in_progress', 'completed', 'invoiced', 'archived')),
   scope_of_work text,
-  created_at timestamptz default now()
+  created_at timestamptz default now(),
+  project_number integer not null unique check (project_number >= 1)
 );
--- ^ status NOT NULL and CHECK as of supabase/migrations/005_edit_delete.sql
+-- ^ status NOT NULL and CHECK as of supabase/migrations/005_edit_delete.sql;
+--   project_number as of supabase/migrations/006_company_and_numbering.sql
 
 create table public.activity_logs (
   id uuid primary key default gen_random_uuid(),
@@ -70,12 +73,14 @@ create table public.invoices (
   created_at timestamptz not null default now(),
   status_reason text,
   status_date date,
+  number text not null unique,
   constraint invoices_status_reason_check check (
     status not in ('void', 'uncollectible')
     or (status_reason is not null and btrim(status_reason) <> '' and status_date is not null)
   )
 );
--- ^ status CHECK, status_reason and status_date as of supabase/migrations/005_edit_delete.sql
+-- ^ status CHECK, status_reason and status_date as of supabase/migrations/005_edit_delete.sql;
+--   number as of supabase/migrations/006_company_and_numbering.sql
 
 create table public.invoice_line_items (
   id uuid primary key default gen_random_uuid(),
@@ -97,11 +102,32 @@ create table public.app_settings (
   last_contact_green_days integer not null default 14,
   last_contact_yellow_days integer not null default 30,
   updated_at timestamptz not null default now(),
+  company_name text not null default '',
+  company_address text not null default '',
+  company_phone text not null default '',
+  company_email text not null default '',
+  sender_email text not null default '',
+  payment_instructions text not null default '',
+  logo_path text,
+  default_tax_rate numeric not null default 0,
+  estimate_valid_days integer not null default 15,
+  invoice_due_days integer not null default 10,
+  next_project_number integer not null default 1001,
+  next_maintenance_number integer not null default 11001,
   constraint app_settings_last_contact_thresholds_check check (
     last_contact_green_days >= 0
     and last_contact_yellow_days > last_contact_green_days
+  ),
+  constraint app_settings_documents_check check (
+    default_tax_rate >= 0 and default_tax_rate <= 1
+    and estimate_valid_days >= 0
+    and invoice_due_days >= 0
+    and next_project_number >= 1
+    and next_maintenance_number >= 1
   )
 );
+-- ^ company profile, document defaults and next numbers as of
+--   supabase/migrations/006_company_and_numbering.sql
 
 create view public.client_last_contact
 with (security_invoker = true) as
