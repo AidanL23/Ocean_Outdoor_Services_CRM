@@ -25,7 +25,7 @@ describe("job statuses", () => {
 
   it("parses valid statuses and rejects others", () => {
     expect(parseJobStatus("archived")).toBe("archived");
-    expect(() => parseJobStatus("done")).toThrow("Invalid job status");
-    expect(() => parseJobStatus(null)).toThrow("Invalid job status");
+    expect(() => parseJobStatus("done")).toThrow("Invalid project status");
+    expect(() => parseJobStatus(null)).toThrow("Invalid project status");
   });
 });

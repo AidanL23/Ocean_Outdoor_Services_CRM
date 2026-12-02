@@ -11,6 +11,8 @@ import { addProperty, addActivityNote } from "@/app/clients/actions";
 import { getContactThresholds } from "@/lib/settings";
 import { agreementPriceLabel } from "@/lib/agreements/format";
 import { formatDate } from "@/lib/agreements/schedule";
+import { invoiceNumberLabel } from "@/lib/invoices/format";
+import { projectNumberLabel } from "@/lib/jobs/number";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +41,7 @@ export default async function ClientDetailPage({
         .order("created_at"),
       supabase
         .from("jobs")
-        .select("id, title, status")
+        .select("id, project_number, title, status")
         .eq("client_id", id)
         .order("created_at", { ascending: false }),
       supabase
@@ -50,7 +52,7 @@ export default async function ClientDetailPage({
         .order("created_at", { ascending: false }),
       supabase
         .from("invoices")
-        .select("id, invoice_number, status, invoice_date")
+        .select("id, number, status, invoice_date")
         .eq("client_id", id)
         .order("invoice_number", { ascending: false }),
       supabase
@@ -175,26 +177,26 @@ export default async function ClientDetailPage({
         </Card>
 
         <Card>
-          <CardTitle>Jobs</CardTitle>
+          <CardTitle>Projects</CardTitle>
           <ul className="mb-4 space-y-2">
             {jobs && jobs.length > 0 ? (
               jobs.map((job) => (
                 <li key={job.id} className="flex items-center justify-between text-sm">
                   <Link
-                    href={`/jobs/${job.id}`}
+                    href={`/projects/${job.id}`}
                     className="font-medium text-emerald-700 hover:underline"
                   >
-                    {job.title}
+                    <span className="text-gray-500">{projectNumberLabel(job.project_number)}</span> {job.title}
                   </Link>
                   <StatusBadge status={job.status} />
                 </li>
               ))
             ) : (
-              <li className="text-sm text-gray-500">No jobs yet.</li>
+              <li className="text-sm text-gray-500">No projects yet.</li>
             )}
           </ul>
-          <LinkButton href={`/jobs/new?client_id=${client.id}`} variant="secondary">
-            New Job
+          <LinkButton href={`/projects/new?client_id=${client.id}`} variant="secondary">
+            New Project
           </LinkButton>
         </Card>
 
@@ -208,7 +210,7 @@ export default async function ClientDetailPage({
                     href={`/invoices/${inv.id}`}
                     className="font-medium text-emerald-700 hover:underline"
                   >
-                    #{inv.invoice_number}
+                    {invoiceNumberLabel(inv.number)}
                   </Link>
                   <StatusBadge status={inv.status} />
                 </li>

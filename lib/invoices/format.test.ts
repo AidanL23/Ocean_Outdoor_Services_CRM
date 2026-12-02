@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLongDate, formatPlain, formatShortDate, splitAddress } from "./format";
+import { formatLongDate, formatPlain, formatShortDate, invoiceNumberLabel, splitAddress } from "./format";
 
 describe("formatPlain", () => {
   it.each([
@@ -52,5 +52,17 @@ describe("splitAddress", () => {
       line1: "12 Ocean Ave",
       line2: "Wildwood, NJ 08260",
     });
+  });
+});
+
+describe("invoiceNumberLabel", () => {
+  it("shows P and M numbers as they are", () => {
+    expect(invoiceNumberLabel("P1087")).toBe("P1087");
+    expect(invoiceNumberLabel("P1087-2")).toBe("P1087-2");
+    expect(invoiceNumberLabel("M11001")).toBe("M11001");
+  });
+
+  it("shows an old plain number with #", () => {
+    expect(invoiceNumberLabel("12")).toBe("#12");
   });
 });

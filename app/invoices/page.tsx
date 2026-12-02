@@ -3,13 +3,14 @@ import { supabase } from "@/lib/supabase/server";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { LinkButton } from "@/components/ui/button";
+import { invoiceNumberLabel } from "@/lib/invoices/format";
 
 export const dynamic = "force-dynamic";
 
 export default async function InvoicesPage() {
   const { data: invoices, error } = await supabase
     .from("invoices")
-    .select("id, invoice_number, invoice_date, status, clients(name)")
+    .select("id, number, invoice_date, status, clients(name)")
     .order("invoice_number", { ascending: false });
 
   if (error) throw new Error(error.message);
@@ -39,7 +40,7 @@ export default async function InvoicesPage() {
                     href={`/invoices/${inv.id}`}
                     className="font-medium text-emerald-700 hover:underline"
                   >
-                    #{inv.invoice_number}
+                    {invoiceNumberLabel(inv.number)}
                   </Link>
                 </Td>
                 <Td>{inv.clients?.name ?? "—"}</Td>

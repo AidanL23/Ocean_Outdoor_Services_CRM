@@ -34,9 +34,9 @@ export async function createJob(formData: FormData) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath("/jobs");
+  revalidatePath("/projects");
   revalidatePath(`/clients/${clientId}`);
-  redirect(`/jobs/${data.id}`);
+  redirect(`/projects/${data.id}`);
 }
 
 export async function updateJob(jobId: string, formData: FormData) {
@@ -62,7 +62,7 @@ export async function updateJob(jobId: string, formData: FormData) {
   if (error) throw new Error(error.message);
 
   revalidateJob(jobId, data.client_id);
-  redirect(`/jobs/${jobId}`);
+  redirect(`/projects/${jobId}`);
 }
 
 /** Hides a job from the jobs list. It stays on the client page and in invoice history. */
@@ -94,17 +94,17 @@ export async function deleteJob(jobId: string) {
   if (error) throw new Error(error.message);
 
   revalidatePath("/");
-  revalidatePath("/jobs");
+  revalidatePath("/projects");
   if (clientId) {
     revalidatePath(`/clients/${clientId}`);
     redirect(`/clients/${clientId}`);
   }
-  redirect("/jobs");
+  redirect("/projects");
 }
 
 function revalidateJob(jobId: string, clientId: string | null) {
   revalidatePath("/");
-  revalidatePath("/jobs");
-  revalidatePath(`/jobs/${jobId}`);
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${jobId}`);
   if (clientId) revalidatePath(`/clients/${clientId}`);
 }

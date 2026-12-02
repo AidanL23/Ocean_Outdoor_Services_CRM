@@ -58,7 +58,7 @@ export async function deleteClient(clientId: string) {
 
   revalidatePath("/");
   revalidatePath("/clients");
-  revalidatePath("/jobs");
+  revalidatePath("/projects");
   redirect("/clients");
 }
 
@@ -97,7 +97,7 @@ export async function updateProperty(propertyId: string, formData: FormData) {
   if (error) throw new Error(error.message);
 
   revalidatePath(`/clients/${data.client_id}`);
-  revalidatePath("/jobs");
+  revalidatePath("/projects");
   redirect(`/clients/${data.client_id}`);
 }
 
@@ -105,7 +105,7 @@ export async function updateProperty(propertyId: string, formData: FormData) {
 export async function deleteProperty(propertyId: string) {
   const usage = await propertyUsage(propertyId);
   if (usage.jobs > 0 || usage.agreements > 0) {
-    throw new Error("A job or agreement uses this property, so it can't be deleted.");
+    throw new Error("A project or agreement uses this property, so it can't be deleted.");
   }
 
   const { data, error } = await supabase
@@ -167,7 +167,7 @@ export async function addActivityNote(
 
   revalidatePath("/clients");
   revalidatePath(`/clients/${clientId}`);
-  if (jobId) revalidatePath(`/jobs/${jobId}`);
+  if (jobId) revalidatePath(`/projects/${jobId}`);
   return { error: null };
 }
 
@@ -223,5 +223,5 @@ export async function deleteActivityNote(noteId: string) {
 function revalidateNote(note: { client_id: string | null; job_id: string | null }) {
   revalidatePath("/clients");
   if (note.client_id) revalidatePath(`/clients/${note.client_id}`);
-  if (note.job_id) revalidatePath(`/jobs/${note.job_id}`);
+  if (note.job_id) revalidatePath(`/projects/${note.job_id}`);
 }

@@ -27,7 +27,7 @@ export default async function EditClientPage({
   const usage = await clientUsage(client.id);
   const removes = listJoin([
     usage.properties && plural(usage.properties, "property", "properties"),
-    usage.jobs && plural(usage.jobs, "job"),
+    usage.jobs && plural(usage.jobs, "project"),
     usage.notes && plural(usage.notes, "note"),
     usage.agreements && plural(usage.agreements, "agreement"),
   ]);

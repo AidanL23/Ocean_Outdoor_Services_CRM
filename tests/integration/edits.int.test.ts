@@ -151,18 +151,20 @@ describe("invoice status", () => {
 });
 
 describe("invoice header", () => {
-  it("updates the dates, tax rate, message and job", async () => {
+  it("updates the dates, tax rate and message, but never the client or project", async () => {
     const clientId = await makeClient(t.name("Header"));
+    const otherId = await makeClient(t.name("Header other"));
     const jobId = await makeJob(clientId);
-    const invoiceId = await makeInvoice(clientId);
+    const invoiceId = await makeInvoice(clientId, { job_id: jobId });
 
     const url = await expectRedirect(
       updateInvoice(
         invoiceId,
         noPrev,
         form({
-          client_id: clientId,
-          job_id: jobId,
+          // Ignored: the client and project are fixed once the invoice exists (Phase 5).
+          client_id: otherId,
+          job_id: "",
           invoice_date: "2026-11-01",
           due_date: "2026-11-11",
           tax_rate: "0",
@@ -173,6 +175,7 @@ describe("invoice header", () => {
 
     expect(url).toBe(`/invoices/${invoiceId}`);
     expect(await findRow("invoices", invoiceId)).toMatchObject({
+      client_id: clientId,
       job_id: jobId,
       invoice_date: "2026-11-01",
       due_date: "2026-11-11",
@@ -181,41 +184,47 @@ describe("invoice header", () => {
     });
   });
 
-  it("moves the invoice to another client, but not with the first client's job", async () => {
-    const clientId = await makeClient(t.name("Header from"));
-    const otherId = await makeClient(t.name("Header to"));
-    const jobId = await makeJob(clientId);
-    const invoiceId = await makeInvoice(clientId, { job_id: jobId });
-    const base = { invoice_date: "2026-11-01", tax_rate: "0.07" };
-
-    const wrongJob = await updateInvoice(invoiceId, noPrev, form({ ...base, client_id: otherId, job_id: jobId }));
-    expect(wrongJob.error).toMatch(/this client's jobs/);
-    expect(await findRow("invoices", invoiceId)).toMatchObject({ client_id: clientId });
-
-    await expectRedirect(updateInvoice(invoiceId, noPrev, form({ ...base, client_id: otherId })));
-    expect(await findRow("invoices", invoiceId)).toMatchObject({ client_id: otherId, job_id: null });
+  it("rejects a blank tax rate instead of saving 0% (gap G2)", async () => {
+    const clientId = await makeClient(t.name("Header tax"));
+    const invoiceId = await makeInvoice(clientId);
+    const result = await updateInvoice(invoiceId, noPrev, form({ invoice_date: "2026-11-01", tax_rate: "" }));
+    expect(result.error).toMatch(/tax rate/);
   });
 });
 
 describe("createInvoice", () => {
-  it("links one of the client's jobs, and refuses another client's job", async () => {
+  const base = { invoice_date: "2026-11-30", tax_rate: "0.07" };
+
+  it("links one of the client's projects, and refuses another client's project", async () => {
     const clientId = await makeClient(t.name("Create invoice"));
     const otherId = await makeClient(t.name("Create invoice other"));
     const jobId = await makeJob(clientId);
     const otherJobId = await makeJob(otherId);
 
-    await expect(createInvoice(form({ client_id: clientId, job_id: otherJobId }))).rejects.toThrow(
-      /belongs to another client/
-    );
+    const refused = await createInvoice(noPrev, form({ ...base, client_id: clientId, job_id: otherJobId }));
+    expect(refused.error).toMatch(/belongs to another client/);
     const { count } = await supabase
       .from("invoices")
       .select("id", { count: "exact", head: true })
       .eq("client_id", clientId);
     expect(count).toBe(0);
 
-    const url = await expectRedirect(createInvoice(form({ client_id: clientId, job_id: jobId })));
+    const url = await expectRedirect(createInvoice(noPrev, form({ ...base, client_id: clientId, job_id: jobId })));
     const invoiceId = url.split("/")[2];
-    expect(await findRow("invoices", invoiceId)).toMatchObject({ client_id: clientId, job_id: jobId });
+    expect(await findRow("invoices", invoiceId)).toMatchObject({ client_id: clientId, job_id: jobId, tax_rate: 0.07 });
+  });
+
+  it("rejects a blank or invalid tax rate instead of saving 0% (gap G2)", async () => {
+    const clientId = await makeClient(t.name("Create invoice tax"));
+    for (const tax_rate of ["", "abc", "7"]) {
+      const result = await createInvoice(noPrev, form({ ...base, client_id: clientId, tax_rate }));
+      expect(result.error).toMatch(/tax rate/);
+    }
+    const { count } = await supabase
+      .from("invoices")
+      .select("id", { count: "exact", head: true })
+      .eq("client_id", clientId);
+    expect(count).toBe(0);
   });
 });
 

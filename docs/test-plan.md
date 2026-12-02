@@ -42,7 +42,7 @@ These are the first things tests should pin down, and some are likely bugs.
 | # | Where | Observation | Suggested test or fix |
 |---|---|---|---|
 | G1 | `lib/invoices/calc.ts` | No rounding to cents. Tax and discounts are floating-point and unrounded. The document shows each line rounded, so displayed lines can add up to a different total than shown. | Unit tests with awkward values (e.g. 3 × 19.99 with 7% tax, 33.33% discount). Decide a rounding rule, then lock it in. |
-| G2 | `app/invoices/actions.ts` `createInvoice` | `Number("")` is 0, so a blank tax-rate field silently means 0% tax. A non-number gives NaN. | **Partly fixed in Phase 4:** editing an invoice (`parseInvoiceHeaderForm`) rejects a blank, non-numeric or out-of-range tax rate. `createInvoice` is unchanged until Phase 5 sets the default tax rate in settings. |
+| G2 | `app/invoices/actions.ts` `createInvoice` | `Number("")` is 0, so a blank tax-rate field silently means 0% tax. A non-number gives NaN. | **Fixed in Phase 5:** creating and editing an invoice reject a blank, non-numeric or out-of-range tax rate (`parseInvoiceDetailsForm`); the New Invoice form starts at the default tax rate from settings. Unit and integration tests. |
 | G3 | `addLineItem` | `qty`, `unit_price`, `discount_pct` are not validated. NaN, negatives and discounts over 100 are accepted. | **Fixed in Phase 4:** `parseLineItemForm` (qty above 0, price 0 or more with at most 2 decimals, discount 0–100). Unit and integration tests. |
 | G4 | `updateInvoiceStatus` | Accepts any string. `invoices.status` has no CHECK constraint. Phase 4 adds `void`. | **Fixed in Phase 4:** replaced by `changeInvoiceStatus` with the rules in `lib/invoices/status.ts`; migration 005 adds the CHECK. |
 | G5 | `deleteLineItem` | Does not check the line belongs to the invoice passed in. | **Fixed in Phase 4:** delete and edit match on both ids. Integration test. |
@@ -149,10 +149,18 @@ Run server actions and queries against the test project.
 - Every delete action tested twice: once on the intended row, once to prove a neighbour row is untouched.
 - Built in `tests/integration/deletes.int.test.ts` (deletes, archive, migration 005 constraints) and `edits.int.test.ts` (notes, invoice status, header and line items). Property edit/delete and agreement delete (blocked by a done visit or any extra) are covered there too.
 
+**Phase 5 (company settings and numbering)**
+- New projects get the next P number, one after another, and the next number moves on; a number given on insert (an import) is kept and the next number moves past it; a project's number can't change.
+- A project's invoices are P1087, P1087-2, P1087-3 (a void one keeps its number); an invoice with no project gets the next M number; an imported M number moves the next one past it.
+- An invoice's number, client and project can't change (database trigger); editing the header leaves them alone.
+- New and edited invoices reject a blank or invalid tax rate (G2).
+- Settings: a next P or M number at or below one already used is refused; the company profile saves and shows in the header; a logo uploads to the private `branding` bucket, and removing it deletes the file; a non-image logo is refused.
+- Built in `tests/integration/numbering.int.test.ts` (and the G2 cases in `edits.int.test.ts`).
+
 **Invoice document**
-- `generateInvoiceDocx` returns a non-empty buffer and `invoice-<n>.docx` for: normal invoice; no job (blank address); zero line items; many lines; special characters (`&`, `<`, apostrophes) in names and descriptions.
+- `generateInvoiceDocx` returns a non-empty buffer and `invoice-<number>.docx` (e.g. `invoice-P1087.docx`) for: normal invoice; no job (blank address); zero line items; many lines; special characters (`&`, `<`, apostrophes) in names and descriptions.
 - Unzip the result and assert the key numbers and the client name appear in `word/document.xml`, and that no `{placeholder}` text is left.
-- Phase 5 (header alignment) is a visual change and cannot be tested automatically. It needs a manual check with a rendered copy.
+- The Round 1 header alignment task was dropped (Phase 6a replaces the Word template with PDFs).
 
 ## 7. End-to-end tests (stage 4, last)
 
@@ -160,15 +168,15 @@ Playwright against `next dev` or a build pointed at the test project. Start each
 
 1. **Client lifecycle:** create a client (defaults to Lead) → edit status → appears under the right filter chip → refresh keeps the filter.
 2. **Filter and dashboard:** with one client per status, each chip shows the right rows and counts; the dashboard card equals the number of active clients.
-3. **Job to invoice:** create a property and job → create an invoice with two line items → totals on screen match the expected values → download the `.docx` and check it opens.
-4. **Last Contact (Phase 2):** add a note on a client and on a job → the list shows "today" with the right colour → change the thresholds on `/settings` → the colour changes.
+3. **Project to invoice:** create a property and project → create an invoice with two line items → totals on screen match the expected values → download the `.docx` and check it opens.
+4. **Last Contact (Phase 2):** add a note on a client and on a project → the list shows "today" with the right colour → change the thresholds on `/settings` → the colour changes.
 5. **Deletes (Phase 4):** blocked client delete shows the message; confirmed delete of a test client removes it; void and delete an invoice, each behind its confirmation.
 
 Plus a **smoke test:** every route returns 200 with an empty database (the `/clients?status=bogus` case falls back to All).
 
 ## 8. Manual checks that stay manual
 
-- The look of the invoice header and its centring (Phase 5).
+- The logo and company name in the page header (Phase 5): a wide, tall and small logo all fit.
 - Colour contrast of the Last Contact cells.
 - Anything involving the client's real Supabase project.
 
@@ -187,7 +195,7 @@ Run lint, build and the unit tests before every commit. Run integration tests be
 
 ## 10. Open items
 
-- Rounding rule for money (G1) and tax-rate validation (G2).
+- Rounding rule for money (G1). ~~Tax-rate validation (G2)~~ fixed in Phase 5.
 - Which `invoices.status` values are allowed (G4).
 - ~~Name and project ref of the second Supabase project, to put in the safety allow-list.~~ Done: `hhuurggodtlqfjqnowzo`, in `tests/integration/guard.ts`.
 - ~~Whether to run tests automatically on push (GitHub Actions) once the repo is hosted.~~ Decided: yes. Unit tests, lint and build run in CI (see section 9).

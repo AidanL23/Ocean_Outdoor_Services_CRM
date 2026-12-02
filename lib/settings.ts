@@ -1,6 +1,8 @@
 import "server-only";
+import { cache } from "react";
 import { supabase } from "@/lib/supabase/server";
 import { DEFAULT_CONTACT_THRESHOLDS, type ContactThresholds } from "@/lib/contact/last-contact";
+import type { CompanyProfile, DocumentSettings } from "@/lib/company/profile";
 
 /** Last Contact colour thresholds from the single app_settings row (defaults if the row is missing). */
 export async function getContactThresholds(): Promise<ContactThresholds> {
@@ -51,3 +53,33 @@ export async function getExtraServices() {
   if (error) throw new Error(error.message);
   return data.map((e) => ({ ...e, default_price: e.default_price === null ? null : Number(e.default_price) }));
 }
+
+export type CompanySettings = CompanyProfile &
+  DocumentSettings & {
+    /** Path of the logo in the "branding" Storage bucket; null if none. */
+    logo_path: string | null;
+  };
+
+/** The company profile, document defaults and next numbers (migration 006). */
+export async function getCompanySettings(): Promise<CompanySettings> {
+  const { data, error } = await supabase
+    .from("app_settings")
+    .select(
+      "company_name, company_address, company_phone, company_email, sender_email, payment_instructions, logo_path, default_tax_rate, estimate_valid_days, invoice_due_days, next_project_number, next_maintenance_number"
+    )
+    .eq("id", true)
+    .single();
+  if (error) throw new Error(error.message);
+  return { ...data, default_tax_rate: Number(data.default_tax_rate) };
+}
+
+/** What the header and page titles show: the company name and logo. Read once per request. */
+export const getBranding = cache(async (): Promise<{ name: string; logoPath: string | null }> => {
+  const { data, error } = await supabase
+    .from("app_settings")
+    .select("company_name, logo_path")
+    .eq("id", true)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return { name: data?.company_name ?? "", logoPath: data?.logo_path ?? null };
+});

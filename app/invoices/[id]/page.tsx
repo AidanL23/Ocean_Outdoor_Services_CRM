@@ -11,6 +11,8 @@ import { calendarDate } from "@/lib/contact/last-contact";
 import { formatDate } from "@/lib/agreements/schedule";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
 import { AddLineItemForm, InvoiceStatusControls, LineItemRow } from "./invoice-controls";
+import { invoiceNumberLabel } from "@/lib/invoices/format";
+import { projectNumberLabel } from "@/lib/jobs/number";
 
 export default async function InvoiceDetailPage({
   params,
@@ -21,7 +23,7 @@ export default async function InvoiceDetailPage({
 
   const { data: invoice } = await supabase
     .from("invoices")
-    .select("*, clients(id, name), jobs(id, title)")
+    .select("*, clients(id, name), jobs(id, title, project_number)")
     .eq("id", id)
     .single();
 
@@ -50,7 +52,7 @@ export default async function InvoiceDetailPage({
       <div className="mb-6 flex items-start justify-between">
         <div>
           <h1 className="text-xl font-semibold text-gray-900">
-            Invoice #{invoice.invoice_number}
+            Invoice {invoiceNumberLabel(invoice.number)}
           </h1>
           <div className="mt-1 flex items-center gap-2 text-sm text-gray-500">
             <StatusBadge status={invoice.status} />
@@ -60,8 +62,8 @@ export default async function InvoiceDetailPage({
               </Link>
             )}
             {invoice.jobs && (
-              <Link href={`/jobs/${invoice.jobs.id}`} className="hover:underline">
-                · {invoice.jobs.title}
+              <Link href={`/projects/${invoice.jobs.id}`} className="hover:underline">
+                · {projectNumberLabel(invoice.jobs.project_number)} {invoice.jobs.title}
               </Link>
             )}
           </div>

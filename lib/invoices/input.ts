@@ -16,20 +16,23 @@ function parseNumber(value: string): number | null {
   return Number(value);
 }
 
-export type InvoiceHeader = {
-  client_id: string;
-  job_id: string | null;
+/** A tax rate as a fraction from 0 to 1 (0.07 = 7%); null if blank, not a number or above 1. */
+export function parseTaxRate(value: string): number | null {
+  const rate = parseNumber(value.trim());
+  return rate === null || rate > 1 ? null : rate;
+}
+
+export const TAX_RATE_ERROR = "Enter the tax rate as a fraction from 0 to 1, e.g. 0.07 for 7%.";
+
+/** What can still change on an invoice: dates, tax rate and message (not its client or project). */
+export type InvoiceDetails = {
   invoice_date: string;
   due_date: string | null;
   tax_rate: number;
   message: string | null;
 };
 
-/** The invoice's header: client, job, dates, tax rate (as a fraction, 0.07 = 7%) and message. */
-export function parseInvoiceHeaderForm(form: FormLike): Parsed<InvoiceHeader> {
-  const clientId = field(form, "client_id");
-  if (!clientId) return { ok: false, error: "Choose a client." };
-
+export function parseInvoiceDetailsForm(form: FormLike): Parsed<InvoiceDetails> {
   const invoiceDate = field(form, "invoice_date");
   if (!isYmd(invoiceDate)) return { ok: false, error: "Enter the invoice date." };
 
@@ -39,22 +42,35 @@ export function parseInvoiceHeaderForm(form: FormLike): Parsed<InvoiceHeader> {
     return { ok: false, error: "The due date can't be before the invoice date." };
   }
 
-  const taxRate = parseNumber(field(form, "tax_rate"));
-  if (taxRate === null || taxRate > 1) {
-    return { ok: false, error: "Enter the tax rate as a fraction from 0 to 1, e.g. 0.07 for 7%." };
-  }
+  // Fixes gap G2 (docs/test-plan.md): a blank rate is rejected, not saved as 0%.
+  const taxRate = parseTaxRate(field(form, "tax_rate"));
+  if (taxRate === null) return { ok: false, error: TAX_RATE_ERROR };
 
   return {
     ok: true,
     value: {
-      client_id: clientId,
-      job_id: field(form, "job_id") || null,
       invoice_date: invoiceDate,
       due_date: dueDate,
       tax_rate: taxRate,
       message: field(form, "message") || null,
     },
   };
+}
+
+export type InvoiceHeader = InvoiceDetails & {
+  client_id: string;
+  job_id: string | null;
+};
+
+/** A new invoice: client, project (job), dates, tax rate (as a fraction, 0.07 = 7%) and message. */
+export function parseInvoiceHeaderForm(form: FormLike): Parsed<InvoiceHeader> {
+  const clientId = field(form, "client_id");
+  if (!clientId) return { ok: false, error: "Choose a client." };
+
+  const details = parseInvoiceDetailsForm(form);
+  if (!details.ok) return details;
+
+  return { ok: true, value: { client_id: clientId, job_id: field(form, "job_id") || null, ...details.value } };
 }
 
 export type LineItem = {

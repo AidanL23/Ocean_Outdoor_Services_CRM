@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { archiveJob, deleteJob, updateJob } from "@/app/jobs/actions";
+import { archiveJob, deleteJob, updateJob } from "@/app/projects/actions";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Input, Textarea, Select, Label, FieldGroup } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ARCHIVED_JOB_STATUS, JOB_STATUSES } from "@/lib/jobs/status";
+import { invoiceNumberLabel } from "@/lib/invoices/format";
+import { projectNumberLabel } from "@/lib/jobs/number";
 
 export default async function EditJobPage({
   params,
@@ -19,17 +21,17 @@ export default async function EditJobPage({
     await Promise.all([
       supabase.from("jobs").select("*").eq("id", id).single(),
       supabase.from("properties").select("id, address").order("address"),
-      supabase.from("invoices").select("invoice_number").eq("job_id", id).order("invoice_number"),
+      supabase.from("invoices").select("number").eq("job_id", id).order("invoice_number"),
     ]);
 
   if (!job) notFound();
   if (invoicesError) throw new Error(invoicesError.message);
 
-  const invoiceNumbers = invoices.map((i) => `#${i.invoice_number}`).join(", ");
+  const invoiceNumbers = invoices.map((i) => invoiceNumberLabel(i.number)).join(", ");
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-6 text-xl font-semibold text-gray-900">Edit Job</h1>
+      <h1 className="mb-6 text-xl font-semibold text-gray-900">Edit Project {projectNumberLabel(job.project_number)}</h1>
       <Card>
         <form action={updateJob.bind(null, job.id)}>
           <FieldGroup>
@@ -71,20 +73,20 @@ export default async function EditJobPage({
       </Card>
 
       <Card className="mt-6">
-        <CardTitle>Delete Job</CardTitle>
+        <CardTitle>Delete Project</CardTitle>
         {invoices.length > 0 ? (
           <div className="space-y-3">
             <p className="text-sm text-gray-600">
-              Invoice {invoiceNumbers} {invoices.length === 1 ? "uses" : "use"} this job, so it
+              Invoice {invoiceNumbers} {invoices.length === 1 ? "uses" : "use"} this project, so it
               can&apos;t be deleted.{" "}
               {job.status === ARCHIVED_JOB_STATUS
-                ? "It's archived, so it's already hidden from the jobs list."
-                : "Archive it instead: it's hidden from the jobs list but stays on the client page and the invoice."}
+                ? "It's archived, so it's already hidden from the projects list."
+                : "Archive it instead: it's hidden from the projects list but stays on the client page and the invoice."}
             </p>
             {job.status !== ARCHIVED_JOB_STATUS && (
               <form action={archiveJob.bind(null, job.id)}>
                 <SubmitButton variant="secondary" pendingLabel="Archiving…">
-                  Archive job
+                  Archive project
                 </SubmitButton>
               </form>
             )}
@@ -92,9 +94,9 @@ export default async function EditJobPage({
         ) : (
           <ConfirmButton
             action={deleteJob.bind(null, job.id)}
-            label="Delete job"
+            label="Delete project"
             question={`Delete ${job.title}? Its notes stay on the client. This can't be undone.`}
-            confirmLabel="Delete job"
+            confirmLabel="Delete project"
           />
         )}
       </Card>

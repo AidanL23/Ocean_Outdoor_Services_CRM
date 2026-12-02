@@ -10,6 +10,14 @@ import {
   parseServiceTypeForm,
   submittedListValues,
 } from "@/lib/agreements/service-lists";
+import {
+  highestMaintenanceNumber,
+  LOGO_TYPES,
+  logoError,
+  nextNumberError,
+  parseCompanyProfileForm,
+  parseDocumentSettingsForm,
+} from "@/lib/company/profile";
 
 export type ThresholdsFormState = { error: string | null; saved: boolean };
 
@@ -124,5 +132,111 @@ export async function saveExtraService(
 
   if (error) return { error: listErrorMessage(error), saved: false, values: submittedListValues(formData) };
   revalidatePath("/settings");
+  return { error: null, saved: true };
+}
+
+// --- Company profile, document defaults and numbering (Phase 5) ---------------
+
+export type SettingsFormState = { error: string | null; saved: boolean };
+
+export async function saveCompanyProfile(
+  _prev: SettingsFormState,
+  formData: FormData
+): Promise<SettingsFormState> {
+  const parsed = parseCompanyProfileForm(formData);
+  if (!parsed.ok) return { error: parsed.error, saved: false };
+
+  const { error } = await supabase
+    .from("app_settings")
+    .update({ ...parsed.value, updated_at: new Date().toISOString() })
+    .eq("id", true);
+  if (error) return { error: error.message, saved: false };
+
+  // The company name is in the header of every page.
+  revalidatePath("/", "layout");
+  return { error: null, saved: true };
+}
+
+export async function saveDocumentSettings(
+  _prev: SettingsFormState,
+  formData: FormData
+): Promise<SettingsFormState> {
+  const parsed = parseDocumentSettingsForm(formData);
+  if (!parsed.ok) return { error: parsed.error, saved: false };
+  const settings = parsed.value;
+
+  // The next numbers must come after every number already used.
+  const [{ data: lastProject, error: projectError }, { data: maintenance, error: maintenanceError }] =
+    await Promise.all([
+      supabase.from("jobs").select("project_number").order("project_number", { ascending: false }).limit(1).maybeSingle(),
+      supabase.from("invoices").select("number").like("number", "M%"),
+    ]);
+  if (projectError) return { error: projectError.message, saved: false };
+  if (maintenanceError) return { error: maintenanceError.message, saved: false };
+  const numberError =
+    nextNumberError("project", "P", settings.next_project_number, lastProject?.project_number ?? 0) ??
+    nextNumberError(
+      "maintenance invoice",
+      "M",
+      settings.next_maintenance_number,
+      highestMaintenanceNumber(maintenance.map((i) => i.number))
+    );
+  if (numberError) return { error: numberError, saved: false };
+
+  const { error } = await supabase
+    .from("app_settings")
+    .update({ ...settings, updated_at: new Date().toISOString() })
+    .eq("id", true);
+  if (error) return { error: error.message, saved: false };
+
+  revalidatePath("/settings");
+  revalidatePath("/invoices/new");
+  return { error: null, saved: true };
+}
+
+const LOGO_BUCKET = "branding";
+
+/** Replaces the logo. Each upload gets a new file name, so browsers never show the old one. */
+export async function uploadLogo(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+  const file = formData.get("logo");
+  if (!(file instanceof File)) return { error: "Choose an image file.", saved: false };
+  const fileError = logoError(file);
+  if (fileError) return { error: fileError, saved: false };
+
+  const path = `logo-${crypto.randomUUID()}.${LOGO_TYPES[file.type]}`;
+  const { error: uploadError } = await supabase.storage
+    .from(LOGO_BUCKET)
+    .upload(path, file, { contentType: file.type });
+  if (uploadError) return { error: uploadError.message, saved: false };
+
+  return setLogoPath(path);
+}
+
+export async function removeLogo(): Promise<void> {
+  const result = await setLogoPath(null);
+  if (result.error) throw new Error(result.error);
+}
+
+/** Points the settings at the new logo (or none), then deletes the old file. */
+async function setLogoPath(path: string | null): Promise<SettingsFormState> {
+  const { data: current, error: loadError } = await supabase
+    .from("app_settings")
+    .select("logo_path")
+    .eq("id", true)
+    .single();
+  if (loadError) return { error: loadError.message, saved: false };
+
+  const { error } = await supabase
+    .from("app_settings")
+    .update({ logo_path: path, updated_at: new Date().toISOString() })
+    .eq("id", true);
+  if (error) return { error: error.message, saved: false };
+
+  // Best effort: a leftover old file is harmless.
+  if (current.logo_path && current.logo_path !== path) {
+    await supabase.storage.from(LOGO_BUCKET).remove([current.logo_path]);
+  }
+
+  revalidatePath("/", "layout");
   return { error: null, saved: true };
 }

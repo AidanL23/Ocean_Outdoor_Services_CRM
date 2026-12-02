@@ -1,0 +1,195 @@
+"use client";
+
+import { useActionState } from "react";
+import { Input, Textarea, Label, FieldGroup } from "@/components/ui/field";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { CompanyLogo } from "@/components/company-logo";
+import { keepOnError, type Kept } from "@/lib/form-state";
+import type { CompanySettings } from "@/lib/settings";
+import {
+  removeLogo,
+  saveCompanyProfile,
+  saveDocumentSettings,
+  uploadLogo,
+  type SettingsFormState,
+} from "./actions";
+
+type Action = (prev: SettingsFormState, formData: FormData) => Promise<SettingsFormState>;
+
+const initialState: Kept<SettingsFormState> = { error: null, saved: false };
+
+/** A settings form's state. After a rejected save the fields show what was typed. */
+function useSettingsForm(action: Action) {
+  return useActionState(
+    (prev: Kept<SettingsFormState>, formData: FormData) => keepOnError(action(prev, formData), formData),
+    initialState
+  );
+}
+
+function SaveRow({ state, label = "Save" }: { state: SettingsFormState; label?: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <SubmitButton pendingLabel="Saving…">{label}</SubmitButton>
+      <p aria-live="polite" className="text-sm">
+        {state.error ? (
+          <span className="text-red-700">{state.error}</span>
+        ) : state.saved ? (
+          <span className="text-emerald-700">Saved.</span>
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
+function TextField({
+  name,
+  label,
+  value,
+  typed,
+  ...props
+}: {
+  name: string;
+  label: string;
+  value: string | number;
+  typed: Record<string, string> | undefined;
+} & Omit<React.ComponentProps<"input">, "value" | "defaultValue">) {
+  return (
+    <FieldGroup>
+      <Label htmlFor={name}>{label}</Label>
+      <Input id={name} name={name} defaultValue={typed?.[name] ?? value} {...props} />
+    </FieldGroup>
+  );
+}
+
+export function CompanyProfileForm({ settings }: { settings: CompanySettings }) {
+  const [state, formAction] = useSettingsForm(saveCompanyProfile);
+  const v = state.values;
+  return (
+    <form action={formAction} className="max-w-lg">
+      <TextField name="company_name" label="Company name" value={settings.company_name} typed={v} required />
+      <FieldGroup>
+        <Label htmlFor="company_address">Address (one line per row)</Label>
+        <Textarea
+          id="company_address"
+          name="company_address"
+          rows={3}
+          defaultValue={v?.company_address ?? settings.company_address}
+        />
+      </FieldGroup>
+      <div className="grid grid-cols-2 gap-x-4">
+        <TextField name="company_phone" label="Phone" value={settings.company_phone} typed={v} type="tel" />
+        <TextField name="company_email" label="Email" value={settings.company_email} typed={v} type="email" />
+      </div>
+      <TextField
+        name="sender_email"
+        label="Sender email (documents are emailed from this address, Phase 9)"
+        value={settings.sender_email}
+        typed={v}
+        type="email"
+      />
+      <FieldGroup>
+        <Label htmlFor="payment_instructions">Payment instructions</Label>
+        <Textarea
+          id="payment_instructions"
+          name="payment_instructions"
+          rows={3}
+          placeholder="e.g. Checks payable to …, or pay by Zelle to …"
+          defaultValue={v?.payment_instructions ?? settings.payment_instructions}
+        />
+      </FieldGroup>
+      <SaveRow state={state} />
+    </form>
+  );
+}
+
+export function LogoForm({ logoPath }: { logoPath: string | null }) {
+  const [state, formAction] = useActionState(uploadLogo, initialState);
+  return (
+    <div className="max-w-lg space-y-4">
+      {logoPath ? (
+        <div className="flex items-center gap-4">
+          <CompanyLogo path={logoPath} className="h-16 w-auto max-w-48 rounded border border-gray-200 object-contain p-1" />
+          <ConfirmButton
+            action={removeLogo}
+            label="Remove logo"
+            question="Remove the logo?"
+            confirmLabel="Remove logo"
+          />
+        </div>
+      ) : (
+        <p className="text-sm text-gray-500">No logo yet.</p>
+      )}
+      <form action={formAction} className="space-y-3">
+        <Input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required aria-label="Logo file" />
+        <SaveRow state={state} label={logoPath ? "Replace logo" : "Upload logo"} />
+      </form>
+    </div>
+  );
+}
+
+export function DocumentSettingsForm({ settings }: { settings: CompanySettings }) {
+  const [state, formAction] = useSettingsForm(saveDocumentSettings);
+  const v = state.values;
+  return (
+    <form action={formAction} className="max-w-lg">
+      <div className="grid grid-cols-3 gap-x-4">
+        <TextField
+          name="default_tax_rate"
+          label="Default tax rate"
+          value={settings.default_tax_rate}
+          typed={v}
+          type="number"
+          step="0.0001"
+          min={0}
+          max={1}
+          required
+        />
+        <TextField
+          name="estimate_valid_days"
+          label="Estimate valid (days)"
+          value={settings.estimate_valid_days}
+          typed={v}
+          type="number"
+          step={1}
+          min={0}
+          required
+        />
+        <TextField
+          name="invoice_due_days"
+          label="Invoice due (days)"
+          value={settings.invoice_due_days}
+          typed={v}
+          type="number"
+          step={1}
+          min={0}
+          required
+        />
+      </div>
+      <p className="-mt-2 mb-4 text-xs text-gray-500">Tax rate as a fraction: 0.07 is 7%, 0 is no tax.</p>
+      <div className="grid grid-cols-2 gap-x-4">
+        <TextField
+          name="next_project_number"
+          label="Next project number (P)"
+          value={settings.next_project_number}
+          typed={v}
+          type="number"
+          step={1}
+          min={1}
+          required
+        />
+        <TextField
+          name="next_maintenance_number"
+          label="Next maintenance invoice number (M)"
+          value={settings.next_maintenance_number}
+          typed={v}
+          type="number"
+          step={1}
+          min={1}
+          required
+        />
+      </div>
+      <SaveRow state={state} />
+    </form>
+  );
+}
