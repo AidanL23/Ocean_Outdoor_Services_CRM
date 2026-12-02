@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  highestMaintenanceNumber,
+  documentSettingsChanges,
   logoError,
-  nextNumberError,
   parseCompanyProfileForm,
   parseDocumentSettingsForm,
 } from "./profile";
@@ -103,27 +102,28 @@ describe("parseDocumentSettingsForm", () => {
   });
 });
 
-describe("highestMaintenanceNumber", () => {
-  it("finds the highest M number and ignores the rest", () => {
-    expect(highestMaintenanceNumber(["M11001", "P1087", "M11010", "12", "M11009", "Mx"])).toBe(11010);
+describe("documentSettingsChanges", () => {
+  const settings = {
+    default_tax_rate: 0.07,
+    estimate_valid_days: 15,
+    invoice_due_days: 10,
+    next_project_number: 1087,
+    next_maintenance_number: 11001,
+  };
+  const defaults = { default_tax_rate: 0.07, estimate_valid_days: 15, invoice_due_days: 10 };
+
+  it("leaves out next numbers that weren't changed on the form", () => {
+    const loaded = form({ loaded_next_project_number: "1087", loaded_next_maintenance_number: "11001" });
+    expect(documentSettingsChanges(settings, loaded)).toEqual(defaults);
   });
 
-  it("is 0 when there are none", () => {
-    expect(highestMaintenanceNumber(["P1087-2", "3"])).toBe(0);
-  });
-});
-
-describe("nextNumberError", () => {
-  it("accepts a number after the highest used", () => {
-    expect(nextNumberError("project", "P", 1088, 1087)).toBeNull();
-    expect(nextNumberError("project", "P", 1001, 0)).toBeNull();
+  it("keeps a next number that was changed", () => {
+    const loaded = form({ loaded_next_project_number: "1001", loaded_next_maintenance_number: "11001" });
+    expect(documentSettingsChanges(settings, loaded)).toEqual({ ...defaults, next_project_number: 1087 });
   });
 
-  it("rejects a number already used or lower", () => {
-    expect(nextNumberError("project", "P", 1087, 1087)).toBe(
-      "P1087 is already used, so the next project number must be 1088 or more."
-    );
-    expect(nextNumberError("maintenance invoice", "M", 11000, 11005)).toMatch(/11006 or more/);
+  it("keeps both when the form doesn't say what was loaded", () => {
+    expect(documentSettingsChanges(settings, form({}))).toEqual(settings);
   });
 });
 

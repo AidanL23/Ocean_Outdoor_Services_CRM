@@ -15,6 +15,8 @@ export async function GET() {
     headers: {
       "Content-Type": data.type || "application/octet-stream",
       "Cache-Control": "private, max-age=31536000, immutable",
+      // Only ever an image: browsers mustn't guess another type from the bytes.
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

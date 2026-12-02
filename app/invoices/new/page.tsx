@@ -39,6 +39,7 @@ export default async function NewInvoicePage({
             job_id: preselectedJobId ?? "",
             invoice_date: today,
             due_date: addDays(today, settings.invoice_due_days),
+            due_days: settings.invoice_due_days,
             tax_rate: settings.default_tax_rate,
           }}
         />

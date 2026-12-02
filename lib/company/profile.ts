@@ -99,23 +99,20 @@ export function parseDocumentSettingsForm(form: FormLike): Parsed<DocumentSettin
   };
 }
 
-/** The highest number among M invoice numbers ("M11003"); 0 if none. Others are ignored. */
-export function highestMaintenanceNumber(numbers: string[]): number {
-  let highest = 0;
-  for (const n of numbers) {
-    const m = /^M(\d+)$/.exec(n);
-    if (m) highest = Math.max(highest, Number(m[1]));
-  }
-  return highest;
-}
-
 /**
- * Why a next number can't be used: it must come after the highest one already used,
- * so a new project or invoice never repeats one. Null if it's fine.
+ * What to save from the form: the next numbers only if they were changed on it. The form
+ * sends the numbers it was loaded with (loaded_next_project_number, ...), so a form left open
+ * while projects or invoices were created doesn't move a next number back. The database
+ * refuses a next number that is already used (migration 007).
  */
-export function nextNumberError(label: string, prefix: string, next: number, highestUsed: number): string | null {
-  if (next > highestUsed) return null;
-  return `${prefix}${highestUsed} is already used, so the next ${label} number must be ${highestUsed + 1} or more.`;
+export function documentSettingsChanges(settings: DocumentSettings, form: FormLike): Partial<DocumentSettings> {
+  const { next_project_number, next_maintenance_number, ...defaults } = settings;
+  const changed = (name: string, value: number) => field(form, `loaded_${name}`) !== String(value);
+  return {
+    ...defaults,
+    ...(changed("next_project_number", next_project_number) && { next_project_number }),
+    ...(changed("next_maintenance_number", next_maintenance_number) && { next_maintenance_number }),
+  };
 }
 
 export const LOGO_TYPES: Record<string, string> = {

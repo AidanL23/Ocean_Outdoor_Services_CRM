@@ -71,7 +71,7 @@ Next.js 16 (App Router, server actions), React 19, Tailwind CSS v4, Supabase (Po
 1. Install: `npm install`
 2. Environment: copy `.env.example` to `.env.local` and fill in your Supabase project's URL and service-role key (Project Settings → API). `.env*` files are git-ignored.
 3. Database: in the Supabase **SQL Editor**:
-   - **New project:** run `supabase/schema.sql`, then `supabase/migrations/003_service_agreements.sql`, `004_visits_and_extras.sql`, `005_edit_delete.sql` and `006_company_and_numbering.sql`, in that order (`schema.sql` holds the tables but not the database functions, triggers and Storage bucket those migrations define).
+   - **New project:** run `supabase/schema.sql`, then `supabase/migrations/003_service_agreements.sql`, `004_visits_and_extras.sql`, `005_edit_delete.sql`, `006_company_and_numbering.sql` and `007_next_number_guard.sql`, in that order (`schema.sql` holds the tables but not the database functions, triggers and Storage bucket those migrations define).
    - **Existing project:** run each migration in `supabase/migrations/` it hasn't had yet, in number order. Every migration is safe to re-run, and stops without changing anything if it finds data it doesn't expect.
 4. Run: `npm run dev` and open http://localhost:3000.
 5. On `/settings`, enter the company name and details, upload a logo, and set the next project (P) and maintenance (M) numbers.

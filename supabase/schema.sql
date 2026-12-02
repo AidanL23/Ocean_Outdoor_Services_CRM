@@ -7,6 +7,8 @@
 -- the trigger that moves a visit's extras with it (agreement_visits_moved). 005 adds
 -- delete_client(), delete_job() and delete_agreement(). 006 adds the triggers that number
 -- projects and invoices (jobs_project_number, invoices_number) and the "branding" Storage bucket.
+-- 007 adds the trigger that keeps the next P/M numbers above every number used
+-- (app_settings_next_numbers); it changes no table.
 
 create table public.clients (
   id uuid primary key default gen_random_uuid(),
