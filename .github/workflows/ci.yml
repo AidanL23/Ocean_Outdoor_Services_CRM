@@ -49,8 +49,14 @@ jobs:
       # The Save sent copy test prints a real PDF with the runner's Chrome. Ubuntu 24.04
       # blocks the user namespaces Chrome's sandbox needs; allow them on this runner
       # rather than turning the sandbox off in the app (lib/documents/pdf.ts).
-      - name: Allow Chrome's sandbox
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # It uses Google Chrome: the runner's /usr/bin/chromium* may not start headless
+      # (the test timed out waiting for it). The listing shows what the runner has.
+      - name: Allow Chrome's sandbox and use Google Chrome
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          ls -l /usr/bin/chromium* /usr/bin/google-chrome* || true
+          google-chrome --version
+          echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
 
       # Runs against the TEST Supabase project only (docs/test-plan.md section 3).
       # The safety guard in tests/integration/guard.ts refuses any other project,
