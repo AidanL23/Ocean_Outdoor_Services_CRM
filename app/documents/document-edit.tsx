@@ -4,7 +4,7 @@ import { getCompanySettings } from "@/lib/settings";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Table, Thead, Th } from "@/components/ui/table";
 import { lineComputations, formatCurrency } from "@/lib/invoices/calc";
-import { isInvoiceLocked, type DocumentType } from "@/lib/invoices/status";
+import { isInvoiceLocked, DRAFT_INVOICE_STATUS, type DocumentType } from "@/lib/invoices/status";
 import { invoiceNumberLabel } from "@/lib/invoices/format";
 import { projectNumberLabel } from "@/lib/jobs/number";
 import { documentLabel, documentPath } from "@/lib/documents/paths";
@@ -29,13 +29,14 @@ export async function DocumentEdit({ id, type }: { id: string; type: DocumentTyp
   ]);
   if (linesError) throw new Error(linesError.message);
   const estimate = type === "estimate";
+  const draftInvoice = !estimate && doc.status === DRAFT_INVOICE_STATUS;
 
   const num = (n: number | null) => (n === null ? null : Number(n));
 
   return (
     <div className="max-w-2xl">
       <h1 className="mb-6 text-xl font-semibold text-gray-900">
-        Edit {documentLabel(type)} {invoiceNumberLabel(doc.number)}
+        {draftInvoice ? "Edit draft invoice" : `Edit ${documentLabel(type)} ${invoiceNumberLabel(doc.number)}`}
       </h1>
       <Card className="mb-6">
         <DocumentDetailsForm
@@ -83,6 +84,9 @@ export async function DocumentEdit({ id, type }: { id: string; type: DocumentTyp
                     invoiceId={id}
                     itemId={item.id}
                     locked={false}
+                    // A line billing agreement work stays: removed from a draft, the next drafting run
+                    // would add it back, and a finalised invoice is voided instead.
+                    removable={!(item.agreement_id || item.visit_id || item.extra_id)}
                     item={{
                       line_date: item.line_date,
                       description: item.description,
@@ -108,6 +112,12 @@ export async function DocumentEdit({ id, type }: { id: string; type: DocumentTyp
           </Table>
         ) : (
           <p className="mb-4 text-sm text-gray-500">No lines yet.</p>
+        )}
+        {items.some((i) => i.agreement_id || i.visit_id || i.extra_id) && (
+          <p className="mt-2 text-xs text-gray-500">
+            Lines billing agreement work can&apos;t be removed here. To waive a charge, set its price to 0; to take an extra
+            or visit off a draft, remove the extra or undo the visit on the agreement.
+          </p>
         )}
         <AddLineItemForm invoiceId={id} defaultAction={estimate ? "" : undefined} />
         <p className="mt-2 text-xs text-gray-500">

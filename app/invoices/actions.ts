@@ -3,10 +3,14 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase/server";
-import { isInvoiceLocked } from "@/lib/invoices/status";
+import { isInvoiceLocked, DRAFT_INVOICE_STATUS, type InvoiceStatus } from "@/lib/invoices/status";
+import { isMonthKey } from "@/lib/invoices/maintenance";
+import { draftMaintenance, type DraftResult } from "@/lib/invoices/draft-maintenance";
+import { plural } from "@/lib/utils";
 import { getCompanySettings } from "@/lib/settings";
 import { parseLineItemForm, parseNewInvoiceForm, parseStatusChangeForm } from "@/lib/invoices/input";
-import { addDays } from "@/lib/agreements/schedule";
+import { addDays, formatMonth, monthKey } from "@/lib/agreements/schedule";
+import { followDueDate } from "@/lib/documents/due-date";
 import { calendarDate } from "@/lib/contact/last-contact";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
 
@@ -18,9 +22,9 @@ const failed = (error: string): InvoiceFormState => ({ error });
 
 /**
  * A new invoice for a client and, optionally, one of their projects; then opens its edit page.
- * The database numbers it (migration 006): after its project (P1087, P1087-2, ...), or the
- * next M number when it has no project. Its client and project can't change afterwards, so
- * its number never does. It starts dated today, due after the days in settings, with the
+ * The database numbers it after its project (P1087, P1087-2, ...). One with no project is a
+ * maintenance invoice: a draft that gets its M number when finalised (migration 010). Its
+ * client and project can't change afterwards, so its number never does. It starts dated today, due after the days in settings, with the
  * default tax rate, message and payment instructions from settings.
  */
 export async function createInvoice(_prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
@@ -45,6 +49,7 @@ export async function createInvoice(_prev: InvoiceFormState, formData: FormData)
     .insert({
       ...invoice,
       document_type: "invoice",
+      status: (invoice.job_id ? "unpaid" : DRAFT_INVOICE_STATUS) satisfies InvoiceStatus,
       invoice_date: today,
       due_date: addDays(today, settings.invoice_due_days),
       tax_rate: settings.default_tax_rate,
@@ -111,7 +116,7 @@ function revalidateLines(documentId: string) {
 
 /**
  * Marks an invoice unpaid, paid, void (final) or uncollectible. Void and uncollectible
- * need a reason and a date. Invoices are never deleted.
+ * need a reason and a date. A finalised invoice is never deleted (a draft can be).
  */
 export async function changeInvoiceStatus(
   invoiceId: string,
@@ -187,6 +192,95 @@ export async function updateLineItem(
 
   revalidateLines(invoiceId);
   return SAVED;
+}
+
+/**
+ * Finalises a draft: it becomes unpaid and dated today, and the database gives it the next M
+ * number. The due date moves with the date, unless it was set by hand (or left blank).
+ */
+export async function finaliseInvoice(invoiceId: string): Promise<InvoiceFormState> {
+  const { count, error: countError } = await supabase
+    .from("invoice_line_items")
+    .select("id", { count: "exact", head: true })
+    .eq("invoice_id", invoiceId);
+  if (countError) return failed(countError.message);
+  if (!count) return failed("This draft has no lines. Add one, or delete the draft.");
+
+  const settings = await getCompanySettings();
+  const today = calendarDate(new Date(), APP_TIME_ZONE);
+  const { data: draft, error: draftError } = await supabase
+    .from("invoices")
+    .select("invoice_date, due_date")
+    .eq("id", invoiceId)
+    .maybeSingle();
+  if (draftError) return failed(draftError.message);
+  if (!draft) return failed("This invoice no longer exists.");
+  const due = draft.due_date && followDueDate(draft.invoice_date, today, draft.due_date, settings.invoice_due_days);
+  if (due && due < today) return failed("The due date is before today. Change it on Edit, then finalise.");
+
+  const { data, error } = await supabase
+    .from("invoices")
+    .update({
+      status: "unpaid" satisfies InvoiceStatus,
+      invoice_date: today,
+      due_date: due,
+    })
+    .eq("id", invoiceId)
+    .eq("document_type", "invoice")
+    .eq("status", DRAFT_INVOICE_STATUS)
+    .select("client_id")
+    .maybeSingle();
+  if (error) return failed(error.message);
+  if (!data) return failed("This invoice isn't a draft any more. Reload the page.");
+
+  revalidateInvoice(invoiceId, [data.client_id]);
+  return SAVED;
+}
+
+/** Deletes a draft with its lines, so what it billed can be drafted again. Then opens the list. */
+export async function deleteDraftInvoice(invoiceId: string) {
+  const { data, error } = await supabase
+    .from("invoices")
+    .delete()
+    .eq("id", invoiceId)
+    .eq("document_type", "invoice")
+    .eq("status", DRAFT_INVOICE_STATUS)
+    .select("client_id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Only a draft invoice can be deleted.");
+  revalidateInvoice(invoiceId, [data.client_id]);
+  redirect("/invoices");
+}
+
+export type DraftMonthState = { error: string | null; message?: string };
+
+/** "Draft maintenance invoices": one draft per client with something unbilled in the month. */
+export async function draftMaintenanceInvoices(_prev: DraftMonthState, formData: FormData): Promise<DraftMonthState> {
+  const month = String(formData.get("month") ?? "");
+  if (!isMonthKey(month)) return { error: "Choose a month." };
+  if (month > monthKey(calendarDate(new Date(), APP_TIME_ZONE))) return { error: "That month hasn't started yet." };
+
+  let result: DraftResult;
+  try {
+    result = await draftMaintenance(month);
+  } catch (e) {
+    // Some clients may have been drafted before the failure; running again adds the rest.
+    revalidatePath("/invoices");
+    return { error: `Couldn't draft the invoices: ${e instanceof Error ? e.message : String(e)}` };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/invoices");
+  for (const id of result.invoiceIds) revalidatePath(`/invoices/${id}`);
+  for (const id of result.clientIds) revalidatePath(`/clients/${id}`);
+  if (result.added === 0) return { error: null, message: `Nothing new to bill for ${formatMonth(month)}.` };
+  const updated = result.invoiceIds.length - result.created;
+  const drafts = [
+    result.created > 0 && plural(result.created, "new draft"),
+    updated > 0 && `${plural(updated, "draft")} added to`,
+  ].filter(Boolean);
+  return { error: null, message: `${formatMonth(month)}: ${drafts.join(", ")}, ${plural(result.added, "line")} in all.` };
 }
 
 /** Removes a line from this invoice only (a line of another invoice is left alone: G5). */

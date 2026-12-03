@@ -10,7 +10,7 @@ import {
 
 describe("invoice statuses", () => {
   it("matches the database CHECK list", () => {
-    expect(INVOICE_STATUSES.map((s) => s.value)).toEqual(["unpaid", "paid", "void", "uncollectible"]);
+    expect(INVOICE_STATUSES.map((s) => s.value)).toEqual(["draft", "unpaid", "paid", "void", "uncollectible"]);
   });
 
   it("recognises only known statuses (G4)", () => {
@@ -66,6 +66,11 @@ describe("invoiceStatusChangeError", () => {
 
   it("refuses a change to the same status", () => {
     expect(invoiceStatusChangeError("paid", "paid")).toMatch(/already paid/);
+  });
+
+  it("changes nothing from or to a draft", () => {
+    expect(invoiceStatusChangeError("draft", "paid")).toMatch(/Finalise it first/);
+    expect(invoiceStatusChangeError("unpaid", "draft")).toMatch(/can't go back to a draft/);
   });
 
   it("refuses an unknown status", () => {

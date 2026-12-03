@@ -10,7 +10,8 @@ type Project = { id: string; title: string; client_id: string | null; project_nu
 /**
  * A new invoice: only its client and project, which fix its number. The project list only
  * shows the chosen client's projects. With a project it's numbered after it (P1087); with
- * none it's a maintenance invoice (M number). Everything else is set on its edit page.
+ * none it's a maintenance invoice: a draft until finalised, when it gets its M number.
+ * Everything else is set on its edit page.
  */
 export function NewInvoiceForm({
   clients,

@@ -1,11 +1,11 @@
-// Phase 5: company settings and P/M numbering (docs/test-plan.md section 6). Needs migrations 006 and 007.
+// Phase 5: company settings and P/M numbering (docs/test-plan.md section 6). Needs migrations 006, 007 and 010.
 import { describe, expect, it } from "vitest";
-import { changeInvoiceStatus, createInvoice } from "@/app/invoices/actions";
+import { changeInvoiceStatus, createInvoice, finaliseInvoice } from "@/app/invoices/actions";
 import { removeLogo, saveCompanyProfile, saveDocumentSettings, uploadLogo } from "@/app/settings/actions";
 import { getBranding, getCompanySettings } from "@/lib/settings";
 import { supabase } from "@/lib/supabase/server";
 import { expectRedirect, setupTestData } from "./helpers";
-import { findRow, form, makeClient, makeInvoice, makeJob } from "./fixtures";
+import { findRow, form, makeClient, makeInvoice, makeJob, makeLineItem } from "./fixtures";
 
 const t = setupTestData();
 const noPrev = { error: null, saved: false };
@@ -14,6 +14,7 @@ async function projectNumber(jobId: string): Promise<number> {
   return (await findRow("jobs", jobId))!.project_number as number;
 }
 
+/** null while a maintenance invoice is a draft. */
 async function invoiceNumber(invoiceId: string): Promise<string> {
   return (await findRow("invoices", invoiceId))!.number as string;
 }
@@ -24,6 +25,14 @@ async function createdInvoice(clientId: string, jobId = ""): Promise<string> {
     createInvoice({ error: null }, form({ client_id: clientId, job_id: jobId }))
   );
   return url.split("/")[2];
+}
+
+/** A maintenance invoice made through the app and finalised, so it has its M number. */
+async function finalisedInvoice(clientId: string): Promise<string> {
+  const id = await createdInvoice(clientId);
+  await makeLineItem(id);
+  expect((await finaliseInvoice(id)).error).toBeNull();
+  return id;
 }
 
 describe("project numbers", () => {
@@ -71,12 +80,14 @@ describe("invoice numbers", () => {
     expect(await invoiceNumber(await createdInvoice(clientId, jobId))).toBe(`${p}-3`);
   });
 
-  it("gives an invoice with no project the next M number", async () => {
+  it("gives an invoice with no project the next M number when it is finalised, not before", async () => {
     const clientId = await makeClient(t.name("Maintenance invoices"));
     const next = (await getCompanySettings()).next_maintenance_number;
 
-    expect(await invoiceNumber(await createdInvoice(clientId))).toBe(`M${next}`);
-    expect(await invoiceNumber(await createdInvoice(clientId))).toBe(`M${next + 1}`);
+    expect(await invoiceNumber(await createdInvoice(clientId))).toBeNull();
+    expect((await getCompanySettings()).next_maintenance_number).toBe(next);
+    expect(await invoiceNumber(await finalisedInvoice(clientId))).toBe(`M${next}`);
+    expect(await invoiceNumber(await finalisedInvoice(clientId))).toBe(`M${next + 1}`);
     expect((await getCompanySettings()).next_maintenance_number).toBe(next + 2);
   });
 
@@ -86,7 +97,7 @@ describe("invoice numbers", () => {
     const { error } = await supabase.from("invoices").insert({ client_id: clientId, number: `M${imported}` });
     expect(error).toBeNull();
 
-    expect(await invoiceNumber(await createdInvoice(clientId))).toBe(`M${imported + 1}`);
+    expect(await invoiceNumber(await finalisedInvoice(clientId))).toBe(`M${imported + 1}`);
   });
 
   it("never changes an invoice's number, client or project", async () => {
@@ -118,7 +129,7 @@ describe("settings", () => {
   it("won't set a next number back to one already used", async () => {
     const clientId = await makeClient(t.name("Next numbers"));
     const used = await projectNumber(await makeJob(clientId));
-    const usedM = Number((await invoiceNumber(await createdInvoice(clientId))).slice(1));
+    const usedM = Number((await invoiceNumber(await finalisedInvoice(clientId))).slice(1));
     const settings = await getCompanySettings();
 
     const project = await saveDocumentSettings(noPrev, documentForm(settings, { next_project_number: String(used) }));
@@ -133,7 +144,7 @@ describe("settings", () => {
 
   it("refuses a used next number in the database too (migration 007)", async () => {
     const clientId = await makeClient(t.name("Next numbers in the database"));
-    const usedM = Number((await invoiceNumber(await createdInvoice(clientId))).slice(1));
+    const usedM = Number((await invoiceNumber(await finalisedInvoice(clientId))).slice(1));
 
     const { error } = await supabase.from("app_settings").update({ next_maintenance_number: usedM }).eq("id", true);
     expect(error?.message).toBe(
@@ -145,7 +156,7 @@ describe("settings", () => {
     const clientId = await makeClient(t.name("Stale settings form"));
     const loaded = await getCompanySettings();
     await makeJob(clientId);
-    await createdInvoice(clientId);
+    await finalisedInvoice(clientId);
     const now = await getCompanySettings();
 
     // The form still shows the numbers it was loaded with; only the other fields are saved.

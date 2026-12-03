@@ -111,15 +111,17 @@ export type MonthSummary<V extends DatedVisit, E extends DatedExtra> = {
 
 /**
  * Visits and extras by month, oldest first. A month with only extras (e.g. a pet waste
- * fee after the season's last visit) still gets its own group.
+ * fee after the season's last visit) still gets its own group, as does each month in
+ * `alsoMonths` ("2026-01": billed months with nothing logged).
  */
 export function groupVisitsAndExtras<V extends DatedVisit, E extends DatedExtra>(
   visits: readonly V[],
-  extras: readonly E[]
+  extras: readonly E[],
+  alsoMonths: readonly string[] = []
 ): MonthSummary<V, E>[] {
   const byDate = <T extends { date: string }>(list: readonly T[]) =>
     [...list].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  const months = [...new Set([...visits, ...extras].map((x) => monthKey(x.date)))].sort();
+  const months = [...new Set([...[...visits, ...extras].map((x) => monthKey(x.date)), ...alsoMonths])].sort();
   return months.map((month) => {
     const monthVisits = byDate(visits.filter((v) => monthKey(v.date) === month));
     const monthExtras = byDate(extras.filter((e) => monthKey(e.date) === month));

@@ -11,7 +11,8 @@ import {
   type SaveIntent,
   type VisitStatus,
 } from "@/lib/agreements/constants";
-import { formatDate, priceForDate, type RecordedVisit } from "@/lib/agreements/schedule";
+import { formatDate, monthKey, priceForDate, type RecordedVisit } from "@/lib/agreements/schedule";
+import { draftMaintenance } from "@/lib/invoices/draft-maintenance";
 import { checkVisitStatus, parseExtraForm, parseVisitForm, type Term } from "@/lib/agreements/visits";
 import { calendarDate } from "@/lib/contact/last-contact";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
@@ -159,6 +160,9 @@ export async function saveAgreement(
   const saved = await writeAgreement(agreementId, clientId, statusAfterSave(current, intent), value);
   if ("error" in saved) return { errors: [saved.error] };
 
+  // A changed price or billing detail took its lines off open drafts: add them back as they now are.
+  if (agreementId) await refreshOpenDrafts(clientId);
+
   revalidateAgreement(clientId, saved.id);
   redirect(`/agreements/${saved.id}`);
 }
@@ -167,7 +171,7 @@ export async function saveAgreement(
 export async function endAgreement(agreementId: string) {
   const { data, error } = await supabase
     .from("service_agreements")
-    .update({ status: "ended" satisfies AgreementStatus })
+    .update({ status: "ended" satisfies AgreementStatus, ended_on: today() })
     .eq("id", agreementId)
     .eq("status", "active" satisfies AgreementStatus)
     .select("client_id")
@@ -303,6 +307,33 @@ const today = () => calendarDate(new Date(), APP_TIME_ZONE);
 const failed = (error: string): VisitFormState => ({ error, saved: false });
 const SAVED: VisitFormState = { error: null, saved: true };
 
+/** Tops up each of the client's open drafts. */
+async function refreshOpenDrafts(clientId: string) {
+  const { data, error } = await supabase
+    .from("invoices")
+    .select("billing_month")
+    .eq("client_id", clientId)
+    .eq("status", "draft")
+    .eq("document_type", "invoice")
+    .not("billing_month", "is", null);
+  // The agreement is saved either way; drafting the month again adds anything missed.
+  if (error) return console.error("Couldn't read the open drafts:", error.message);
+  for (const draft of data) await addToOpenDraft(clientId, draft.billing_month!);
+}
+
+/**
+ * Adds something just logged to the client's draft invoice for that month, if there is one.
+ * A failure is left for the next "Draft maintenance invoices" run: the record is saved.
+ */
+async function addToOpenDraft(clientId: string, date: string) {
+  try {
+    const result = await draftMaintenance(monthKey(date), { clientId, create: false });
+    for (const id of result.invoiceIds) revalidatePath(`/invoices/${id}`);
+  } catch (e) {
+    console.error("Couldn't add to the draft invoice:", e);
+  }
+}
+
 /** Marks a visit done or skipped, or back to planned. The status comes from the button pressed. */
 export async function setVisitStatus(
   visitId: string,
@@ -316,6 +347,7 @@ export async function setVisitStatus(
 
   const { error } = await supabase.from("agreement_visits").update({ status: status.value }).eq("id", visitId);
   if (error) return failed(error.message);
+  await addToOpenDraft(found.agreement.client_id, found.visit.visit_date);
   revalidatePath(`/agreements/${found.agreement.id}`);
   return SAVED;
 }
@@ -336,6 +368,8 @@ export async function updateVisit(
 
   const { error } = await supabase.from("agreement_visits").update(parsed.value).eq("id", visitId);
   if (error) return failed(visitSaveError(error, formatDate(parsed.value.visit_date)));
+  // A moved visit came off its old draft: put it and its extras on the new month's.
+  await addToOpenDraft(found.agreement.client_id, parsed.value.visit_date);
   revalidatePath(`/agreements/${found.agreement.id}`);
   return SAVED;
 }
@@ -436,6 +470,7 @@ export async function addExtra(
     notes: parsed.value.notes,
   });
   if (error) return failed(error.message);
+  await addToOpenDraft(found.agreement.client_id, extraDate);
   revalidatePath(`/agreements/${agreementId}`);
   return SAVED;
 }

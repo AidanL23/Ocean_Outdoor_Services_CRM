@@ -11,7 +11,7 @@ import { getCompanySettings } from "@/lib/settings";
 import { addDays } from "@/lib/agreements/schedule";
 import { calendarDate } from "@/lib/contact/last-contact";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
-import { isInvoiceLocked, isDocumentType, DRAFT_ESTIMATE_STATUS } from "@/lib/invoices/status";
+import { isInvoiceLocked, isDocumentType, DRAFT_ESTIMATE_STATUS, DRAFT_INVOICE_STATUS } from "@/lib/invoices/status";
 import { parseDocumentDetailsForm, parseEstimateStatusForm, parsePaymentForm } from "@/lib/documents/input";
 import { documentPath } from "@/lib/documents/paths";
 import { loadDocument } from "@/lib/documents/load";
@@ -35,6 +35,8 @@ async function findDocument(id: string): Promise<DocumentRef | { error: string }
   if (!data) return { error: "This document no longer exists." };
   return data;
 }
+
+const isDraftInvoice = (doc: DocumentRef) => doc.document_type === "invoice" && doc.status === DRAFT_INVOICE_STATUS;
 
 /** Like findDocument, but a void invoice can't be changed. */
 async function editableDocument(id: string): Promise<DocumentRef | { error: string }> {
@@ -148,6 +150,7 @@ export async function changeEstimateStatus(
 export async function addPayment(id: string, _prev: DocumentFormState, formData: FormData): Promise<DocumentFormState> {
   const doc = await editableDocument(id);
   if ("error" in doc) return failed(doc.error);
+  if (isDraftInvoice(doc)) return failed("This invoice is a draft. Finalise it before recording a payment.");
   const parsed = parsePaymentForm(formData);
   if (!parsed.ok) return failed(parsed.error);
   if (doc.document_type === "estimate") {
@@ -206,6 +209,7 @@ export async function createInvoiceFromEstimate(estimateId: string) {
 export async function saveSentCopy(id: string): Promise<DocumentFormState> {
   const doc = await findDocument(id);
   if ("error" in doc) return failed(doc.error);
+  if (isDraftInvoice(doc)) return failed("This invoice is a draft. Finalise it first.");
   const loaded = await loadDocument(id);
   if (!loaded) return failed("This document no longer exists.");
 

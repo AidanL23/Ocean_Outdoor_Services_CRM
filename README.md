@@ -4,7 +4,7 @@ A CRM for Ocean Outdoor Services, a landscaping and outdoor services business: c
 
 ## Status
 
-Work follows a phased change brief (kept outside this repo). Phases 1–6a are done; Phase 6b is being built.
+Work follows a phased change brief (kept outside this repo). Phases 1–7 are done; next is Phase 8 (cloud hosting and login).
 
 | Phase | What | Status |
 |---|---|---|
@@ -15,22 +15,22 @@ Work follows a phased change brief (kept outside this repo). Phases 1–6a are d
 | 4 | Edit and delete across the CRM | Done |
 | 5 | Company settings, P/M numbering, "Jobs" → "Projects" rename | Done |
 | 6a | Estimates and invoices as PDFs | Done |
-| 6b | Maintenance contracts as PDFs, one pattern for documents | In progress |
-| 7 | Auto-drafted monthly maintenance invoices | Planned |
+| 6b | Maintenance contracts as PDFs, one pattern for documents | Done |
+| 7 | Auto-drafted monthly maintenance invoices | Done |
 | 8 | Cloud hosting and login | Planned |
 | 9 | Emailing documents | Planned |
 
 There is **no login yet** (Phase 8), so only run the app where you trust everyone who can reach it.
 
-## What it does (as of Phase 6b)
+## What it does (as of Phase 7)
 
-**Dashboard** (`/`): counts of active projects (not completed, invoiced or archived), active clients, and unpaid invoices (void and uncollectible ones aren't counted).
+**Dashboard** (`/`): counts of active projects (not completed, invoiced or archived), active clients, and unpaid invoices (drafts, void and uncollectible ones aren't counted).
 
 **Clients** (`/clients`)
 - Statuses: Lead, Active Client, Declined, Past Client, with filter chips and sorting by name or Last Contact.
 - Last Contact: the newest note date per client, coloured green, yellow or red for Leads and Active Clients (thresholds on `/settings`).
 - Client page: properties, maintenance agreements, projects, estimates, invoices, saved PDFs and the activity log.
-- Edit a client. **Delete** a client with everything under them (properties, projects, estimates, notes, agreements), behind a confirmation that lists what goes. Blocked if the client has any invoice, or an estimate with a deposit: set them to Past Client instead.
+- Edit a client. **Delete** a client with everything under them (properties, projects, estimates, notes, agreements), behind a confirmation that lists what goes. Blocked if the client has any invoice, or an estimate with a deposit: set them to Past Client instead (if draft invoices are all that block it, delete them first).
 
 **Properties**: added on the client page; **edit** (address, site instructions) and **delete**, which is blocked while a project or agreement uses the property.
 
@@ -45,7 +45,8 @@ There is **no login yet** (Phase 8), so only run the app where you trust everyon
 **Maintenance agreements** (opened from the client page)
 - Schedule parts (date range, every 1–4 weeks, price per visit), flat monthly or per-visit billing, tasks and service areas, draft → active → ended, and renew for the next year.
 - Visits marked done or skipped, moved, or added one-off; **extras** (e.g. hedge trimming, pet waste fee) logged on top without changing the price.
-- **Delete** (a card at the bottom of the page, which says why when it isn't allowed) while nothing is recorded on it (no visit marked done, no extras) and no contract is accepted; otherwise end it. Its other contracts and their saved PDFs go with it, and the confirmation says so (as does a client's).
+- Visits, extras and months that are on an invoice are marked, with a link to it (“on a draft invoice” or “billed on M11001”).
+- **Delete** (a card at the bottom of the page, which says why when it isn't allowed) while nothing is recorded on it (no visit marked done, no extras), no contract is accepted and no monthly charge is on a finalised invoice; otherwise end it. Its other contracts and their saved PDFs go with it, and the confirmation says so (as does a client's).
 
 **Maintenance contracts** (made from an agreement page: **New contract**)
 - Versions V1, V2, … per agreement, styled after Robbie's 702 Orange St contract: overview, objective, a pricing table with the tasks, service areas and timeline ($/visit × visits = total ÷ months = monthly price), billing note, additional services, pet waste policy, acceptance and signature line, contact block, a footer with the page number and terms on every page, and a calendar page per year with the visit dates highlighted.
@@ -61,10 +62,20 @@ There is **no login yet** (Phase 8), so only run the app where you trust everyon
 
 **Invoices** (`/invoices`)
 - **New Invoice** asks only for the client and, optionally, one of the client's projects (they set the number). The date starts as today, the due date the set number of days out, and the tax rate and message as in settings; it then opens the invoice's edit page.
-- **Numbering:** an invoice for a project takes its number (P1087, then P1087-2, P1087-3); an invoice with no project is a maintenance invoice and gets the next **M number** (M11001). Invoices from before Phase 5 keep their plain number (#12). An invoice's client and project can't change once it exists, so its number never does.
+- **Numbering:** an invoice for a project takes its number (P1087, then P1087-2, P1087-3); an invoice with no project is a maintenance invoice: a **draft** until it is finalised, when it gets the next **M number** (M11001). Invoices from before Phase 5 keep their plain number (#12). An invoice's client and project can't change once it exists, so its number never does.
 - Line items with date, action, quantity, unit price and discount; totals with tax, rounded to cents. **Payments** (date, amount, method, note) are subtracted from the amount due.
 - **Edit** the details (title, summary, dates, tax rate, payment method, message) and the lines (inline, saved as you go), with validation. Changing the invoice date moves the due date with it, unless the due date was set by hand (the same for an estimate's good-until date).
-- Invoices are **never deleted**. Mark Paid or Unpaid; **Void** (final: the invoice is locked) or mark **Uncollectible** (can still be marked paid later), each with a reason and a date.
+- Finalised invoices are **never deleted**. Mark Paid or Unpaid; **Void** (final: the invoice is locked) or mark **Uncollectible** (can still be marked paid later), each with a reason and a date.
+**Monthly maintenance invoices**
+- **Draft maintenance invoices** on the Invoices page makes one draft per client for a month (last month unless you pick another; not a future one): each flat-monthly agreement's charge, each visit marked done on a per-visit agreement, and each extra dated in that month up to today.
+- A flat-monthly agreement charges for its first billing months, counted from the start month, and for no month after the one it was ended in.
+- Nothing is billed twice: running it again only adds what isn't billed yet, and something logged afterwards joins the open draft.
+- A **draft** has no number and can't be downloaded, saved as sent or paid. It can be edited or deleted; a billed line can't be removed from it (set its price to 0 to waive it).
+- **Finalise** gives it the next M number, dated today (a due date set by hand is kept).
+- **Changes after drafting:** a visit or extra moved within its month keeps its line, and any price typed on it; changing an agreement's price or billing details rebuilds its draft lines.
+- **What a finalised invoice protects:** its visits and extras can't be changed or removed, the agreement's start month and billing type can't change, and its billing months can't drop below a month already billed. **Void** the invoice to free what it billed.
+- The invoice is addressed to the property its lines share, otherwise the client's first, and is headed “Pricing” with a “Total”.
+
 **Estimate and invoice documents**: each page links back to its project (or client), has one row of buttons (Edit, Download PDF, Save sent copy, Mark as …, and Create invoice on an estimate), then payments and totals, saved PDFs and a preview of the document, styled after Robbie's V4 documents (blue band, logo and company details from settings). **Download PDF** saves it under his file naming (`P1061 Estimate - Fire Pit Area Installation 1 Cowrie Lane 9-15-2026.pdf`). **Save sent copy** stores the PDF as it is now in a private Supabase Storage bucket; saved copies open from the document, client and project pages (a draft estimate becomes Sent). PDFs are made on the server with a Chromium-based browser (Microsoft Edge or Chrome on Windows; set `CHROME_PATH` to use another).
 
 **Settings** (`/settings`)
@@ -85,7 +96,7 @@ Next.js 16 (App Router, server actions), React 19, Tailwind CSS v4, Supabase (Po
 1. Install: `npm install`
 2. Environment: copy `.env.example` to `.env.local` and fill in your Supabase project's URL and service-role key (Project Settings → API). `.env*` files are git-ignored.
 3. Database: in the Supabase **SQL Editor**:
-   - **New project:** run `supabase/schema.sql`, then `supabase/migrations/003_service_agreements.sql`, `004_visits_and_extras.sql`, `005_edit_delete.sql`, `006_company_and_numbering.sql`, `007_next_number_guard.sql` and `008_estimates_and_documents.sql`, in that order (`schema.sql` holds the tables but not the database functions, triggers and Storage bucket those migrations define).
+   - **New project:** run `supabase/schema.sql`, then `supabase/migrations/003_service_agreements.sql`, `004_visits_and_extras.sql`, `005_edit_delete.sql`, `006_company_and_numbering.sql`, `007_next_number_guard.sql`, `008_estimates_and_documents.sql`, `009_contracts.sql` and `010_maintenance_invoices.sql`, in that order (`schema.sql` holds the tables but not the database functions, triggers and Storage bucket those migrations define).
    - **Existing project:** run each migration in `supabase/migrations/` it hasn't had yet, in number order. Every migration is safe to re-run, and stops without changing anything if it finds data it doesn't expect.
 4. Run: `npm run dev` and open http://localhost:3000.
 5. On `/settings`, enter the company name and details, upload a logo, and set the next project (P) and maintenance (M) numbers.

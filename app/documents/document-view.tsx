@@ -7,7 +7,14 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SentDocuments } from "@/components/sent-documents";
-import { isInvoiceLocked, invoiceStatusLabel, DRAFT_ESTIMATE_STATUS, type DocumentType } from "@/lib/invoices/status";
+import {
+  isInvoiceLocked,
+  invoiceStatusLabel,
+  DRAFT_ESTIMATE_STATUS,
+  DRAFT_INVOICE_STATUS,
+  type DocumentType,
+} from "@/lib/invoices/status";
+import { deleteDraftInvoice } from "@/app/invoices/actions";
 import { calendarDate } from "@/lib/contact/last-contact";
 import { formatDate } from "@/lib/agreements/schedule";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
@@ -17,7 +24,7 @@ import { documentTotals, formatMoney, formatTaxRate } from "@/lib/documents/tota
 import { documentLabel, documentPath } from "@/lib/documents/paths";
 import { InvoiceStatusControls } from "@/app/invoices/[id]/invoice-controls";
 import { createInvoiceFromEstimate, deleteEstimate, deletePayment } from "./actions";
-import { AddPaymentForm, EstimateStatusControls, SaveSentCopyButton } from "./document-controls";
+import { AddPaymentForm, EstimateStatusControls, FinaliseInvoiceButton, SaveSentCopyButton } from "./document-controls";
 
 function TotalRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -66,6 +73,8 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
   const items = lines.data ?? [];
   const paid = payments.data ?? [];
   const locked = isInvoiceLocked(doc.status);
+  // A draft maintenance invoice: no number yet, so it can't be sent or paid, and it can be deleted.
+  const draftInvoice = !estimate && doc.status === DRAFT_INVOICE_STATUS;
   const today = calendarDate(new Date(), APP_TIME_ZONE);
   const allowance = doc.allowance_amount === null ? null : Number(doc.allowance_amount);
   const deposit = doc.deposit_amount === null ? null : Number(doc.deposit_amount);
@@ -96,7 +105,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
       <div className="mb-6 mt-1 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-gray-900">
-            {label} {invoiceNumberLabel(doc.number)}
+            {draftInvoice ? "Draft invoice" : `${label} ${invoiceNumberLabel(doc.number)}`}
             {doc.title && <span className="font-normal text-gray-600"> · {doc.title}</span>}
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
@@ -120,6 +129,8 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
               Edit
             </LinkButton>
           )}
+          {!draftInvoice && (
+            <>
           {/* A plain link: a Next.js <Link> to a download leaves the router on the PDF's
               address, and the page's server actions then post there and never finish. */}
           <a
@@ -129,7 +140,11 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
             Download PDF
           </a>
           <SaveSentCopyButton documentId={doc.id} isDraftEstimate={estimate && doc.status === DRAFT_ESTIMATE_STATUS} />
-          {estimate ? (
+            </>
+          )}
+          {draftInvoice ? (
+            <FinaliseInvoiceButton invoiceId={doc.id} />
+          ) : estimate ? (
             <EstimateStatusControls estimateId={doc.id} status={doc.status} />
           ) : (
             <InvoiceStatusControls invoiceId={doc.id} status={doc.status} today={today} />
@@ -172,6 +187,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
       </div>
 
       <div className="mb-6 grid gap-6 md:grid-cols-2">
+        {!draftInvoice && (
         <Card>
           <CardTitle>{estimate ? "Deposit received" : "Payments"}</CardTitle>
           {paid.length > 0 ? (
@@ -214,6 +230,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
             <p className="mt-2 text-xs text-gray-500">Record further payments on the invoice.</p>
           )}
         </Card>
+        )}
 
         <Card>
           <CardTitle>Totals</CardTitle>
@@ -239,6 +256,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
         </Card>
       </div>
 
+      {!draftInvoice && (
       <Card className="mb-6">
         <CardTitle>Saved PDFs (as sent)</CardTitle>
         <SentDocuments
@@ -246,15 +264,28 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
           empty={`None yet. "Save sent copy" stores the PDF as it is now${estimate ? " and marks a draft estimate sent" : ""}.`}
         />
       </Card>
+      )}
 
       <Card className="mb-6">
         <CardTitle>Preview</CardTitle>
         <iframe
           src={`/api/documents/${doc.id}/html`}
-          title={`${label} ${doc.number} preview`}
+          title={`${label} ${invoiceNumberLabel(doc.number)} preview`}
           className="h-[1100px] w-full rounded border border-gray-200"
         />
       </Card>
+
+      {draftInvoice && (
+        <Card>
+          <CardTitle>Delete draft</CardTitle>
+          <ConfirmButton
+            action={deleteDraftInvoice.bind(null, doc.id)}
+            label="Delete draft"
+            question="Delete this draft invoice and its lines? The visits, extras and monthly charges on it can be drafted again."
+            confirmLabel="Delete draft"
+          />
+        </Card>
+      )}
 
       {estimate && (
         <Card>
