@@ -4,7 +4,10 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { AgreementStatusBadge } from "@/components/ui/status-badge";
+import { AgreementStatusBadge, StatusBadge } from "@/components/ui/status-badge";
+import { SentDocuments } from "@/components/sent-documents";
+import { plural } from "@/lib/utils";
+import { createContract } from "@/app/contracts/actions";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { AgreementVisits } from "@/components/agreement-visits";
 import { loadAgreement } from "@/lib/agreements/load";
@@ -38,15 +41,27 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
   // Visits and extras are recorded once an agreement is active; a draft's are only planned.
   const recording = a.status !== "draft";
 
-  const [{ data: renewals, error }, extraServices] = await Promise.all([
+  const [{ data: renewals, error }, extraServices, contracts, contractPdfs] = await Promise.all([
     supabase
       .from("service_agreements")
       .select("id, start_date, status")
       .eq("renewed_from_id", id)
       .order("start_date"),
     recording ? getExtraServices() : Promise.resolve([]),
+    supabase
+      .from("agreement_contracts")
+      .select("id, version, status, created_at")
+      .eq("agreement_id", id)
+      .order("version", { ascending: false }),
+    supabase
+      .from("document_pdfs")
+      .select("id, file_name, created_at, agreement_contracts!inner(agreement_id)")
+      .eq("agreement_contracts.agreement_id", id)
+      .order("created_at", { ascending: false }),
   ]);
   if (error) throw new Error(error.message);
+  if (contracts.error) throw new Error(contracts.error.message);
+  if (contractPdfs.error) throw new Error(contractPdfs.error.message);
 
   const total = visitTotal(visits);
   const today = calendarDate(new Date(), APP_TIME_ZONE);
@@ -55,7 +70,8 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
   const billed = a.monthly_price !== null && a.billing_months !== null ? Number(a.monthly_price) * a.billing_months : null;
   const term = { startDate: a.start_date, endDate: a.end_date };
   const extraOptions = extraServices.filter((e) => e.active);
-  const canDelete = canDeleteAgreement(visits, extras.length);
+  const canDelete =
+    canDeleteAgreement(visits, extras.length) && !contracts.data.some((c) => c.status === "accepted");
   // Dates the schedule gives; any other visit was added or moved by hand.
   const scheduled = new Set(
     generateVisits(
@@ -135,7 +151,9 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
             <ConfirmButton
               action={deleteAgreement.bind(null, id)}
               label="Delete"
-              question="Delete this agreement with its schedule and visits? This can't be undone."
+              question={`Delete this agreement with its schedule and visits${
+                contracts.data.length > 0 ? `, and its ${plural(contracts.data.length, "contract")} with their saved PDFs` : ""
+              }? This can't be undone.`}
               confirmLabel="Delete agreement"
             />
           )}
@@ -214,6 +232,43 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
               <span className="whitespace-pre-line">{a.notes ?? "—"}</span>
             </Row>
           </dl>
+        </Card>
+
+        <Card className="md:col-span-2">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <CardTitle className="mb-0">Contracts</CardTitle>
+            <form action={createContract.bind(null, id)}>
+              <SubmitButton variant="secondary" pendingLabel="Creating…">
+                New contract
+              </SubmitButton>
+            </form>
+          </div>
+          {contracts.data.length > 0 ? (
+            <ul className="mb-4 space-y-2">
+              {contracts.data.map((c) => (
+                <li key={c.id} className="flex items-center gap-3 text-sm">
+                  <Link href={`/contracts/${c.id}`} className="font-medium text-emerald-700 hover:underline">
+                    Contract V{c.version}
+                  </Link>
+                  <StatusBadge status={c.status} />
+                  <span className="text-gray-500">
+                    made {formatDate(calendarDate(new Date(c.created_at), APP_TIME_ZONE))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mb-4 text-sm text-gray-500">
+              None yet. &quot;New contract&quot; makes one from this agreement, with the standard wording from
+              settings. Accepting it activates a draft agreement.
+            </p>
+          )}
+          {contractPdfs.data.length > 0 && (
+            <>
+              <h3 className="mb-2 text-sm font-medium text-gray-900">Saved PDFs (as sent)</h3>
+              <SentDocuments files={contractPdfs.data} />
+            </>
+          )}
         </Card>
 
         {parts.length > 0 && (

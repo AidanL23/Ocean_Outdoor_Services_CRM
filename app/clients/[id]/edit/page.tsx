@@ -31,6 +31,7 @@ export default async function EditClientPage({
     usage.estimates && plural(usage.estimates, "estimate"),
     usage.notes && plural(usage.notes, "note"),
     usage.agreements && plural(usage.agreements, "agreement"),
+    usage.contracts && `${plural(usage.contracts, "contract")} with their saved PDFs`,
   ]);
 
   return (

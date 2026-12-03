@@ -22,7 +22,7 @@ export async function propertyUsage(propertyId: string) {
  * migration 008's delete_client). For the confirmation.
  */
 export async function clientUsage(clientId: string) {
-  const [invoices, estimates, estimatePayments, properties, jobs, notes, agreements] = await Promise.all([
+  const [invoices, estimates, estimatePayments, properties, jobs, notes, agreements, contracts] = await Promise.all([
     supabase.from("invoices").select("id", head).eq("client_id", clientId).eq("document_type", "invoice"),
     supabase.from("invoices").select("id", head).eq("client_id", clientId).eq("document_type", "estimate"),
     supabase.from("payments").select("id, invoices!inner(client_id)", head).eq("invoices.client_id", clientId),
@@ -30,6 +30,10 @@ export async function clientUsage(clientId: string) {
     supabase.from("jobs").select("id", head).eq("client_id", clientId),
     supabase.from("activity_logs").select("id", head).eq("client_id", clientId),
     supabase.from("service_agreements").select("id", head).eq("client_id", clientId),
+    supabase
+      .from("agreement_contracts")
+      .select("id, service_agreements!inner(client_id)", head)
+      .eq("service_agreements.client_id", clientId),
   ]);
   return {
     invoices: count(invoices),
@@ -40,5 +44,7 @@ export async function clientUsage(clientId: string) {
     jobs: count(jobs),
     notes: count(notes),
     agreements: count(agreements),
+    // Deleted with the agreements, with their saved PDFs.
+    contracts: count(contracts),
   };
 }

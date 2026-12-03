@@ -4,7 +4,7 @@ A CRM for Ocean Outdoor Services, a landscaping and outdoor services business: c
 
 ## Status
 
-Work follows a phased change brief (kept outside this repo). Phases 1–5 are done; Phase 6a is being built.
+Work follows a phased change brief (kept outside this repo). Phases 1–6a are done; Phase 6b is being built.
 
 | Phase | What | Status |
 |---|---|---|
@@ -14,15 +14,15 @@ Work follows a phased change brief (kept outside this repo). Phases 1–5 are do
 | 3b | Visits and extras | Done |
 | 4 | Edit and delete across the CRM | Done |
 | 5 | Company settings, P/M numbering, "Jobs" → "Projects" rename | Done |
-| 6a | Estimates and invoices as PDFs | In progress |
-| 6b | Maintenance contracts as PDFs | Planned |
+| 6a | Estimates and invoices as PDFs | Done |
+| 6b | Maintenance contracts as PDFs, one pattern for documents | In progress |
 | 7 | Auto-drafted monthly maintenance invoices | Planned |
 | 8 | Cloud hosting and login | Planned |
 | 9 | Emailing documents | Planned |
 
 There is **no login yet** (Phase 8), so only run the app where you trust everyone who can reach it.
 
-## What it does (as of Phase 6a)
+## What it does (as of Phase 6b)
 
 **Dashboard** (`/`): counts of active projects (not completed, invoiced or archived), active clients, and unpaid invoices (void and uncollectible ones aren't counted).
 
@@ -45,7 +45,13 @@ There is **no login yet** (Phase 8), so only run the app where you trust everyon
 **Maintenance agreements** (opened from the client page)
 - Schedule parts (date range, every 1–4 weeks, price per visit), flat monthly or per-visit billing, tasks and service areas, draft → active → ended, and renew for the next year.
 - Visits marked done or skipped, moved, or added one-off; **extras** (e.g. hedge trimming, pet waste fee) logged on top without changing the price.
-- **Delete** while nothing is recorded on it (no visit marked done, no extras); otherwise end it.
+- **Delete** while nothing is recorded on it (no visit marked done, no extras) and no contract is accepted; otherwise end it. Its other contracts and their saved PDFs go with it, and the confirmation says so (as does a client's).
+
+**Maintenance contracts** (made from an agreement page: **New contract**)
+- Versions V1, V2, … per agreement, styled after Robbie's 702 Orange St contract: overview, objective, a pricing table with the tasks, service areas and timeline ($/visit × visits = total ÷ months = monthly price), billing note, additional services, pet waste policy, acceptance and signature line, contact block, a footer with the page number and terms on every page, and a calendar page per year with the visit dates highlighted.
+- The prices, visits and calendar come from the agreement as it is now (skipped visits left out). The wording is copied from settings and can be changed per contract, with {placeholders}; a line starting with "- " prints as a bullet.
+- Statuses: Draft, Sent, Accepted, Declined. **Accepting** a contract activates a draft agreement. **Download PDF** (`Maintenance Contract for 702 Orange St 2026 V1.pdf`) and **Save sent copy** work as for estimates; saved copies show on the contract, agreement and client pages.
+- **Delete** a contract unless it is accepted.
 
 **Estimates** (`/estimates`; made from a project's page)
 - Numbered after the project like its invoice (P1087, then P1087-2). Title and summary start as the project's; the wording (allowance paragraph, payment terms, approval and scheduling) is copied from settings and can be changed per estimate, with {placeholders} filled in from its numbers.
@@ -65,7 +71,7 @@ There is **no login yet** (Phase 8), so only run the app where you trust everyon
 - **Company:** name, address, phone, email, sender email and payment instructions. The name shows in the page header and title.
 - **Logo:** PNG, JPEG or WebP up to 2 MB, stored in a private Supabase Storage bucket and shown in the header.
 - **Documents and numbering:** default tax rate, estimate valid days, invoice due days, and the next P and M numbers (which can't go back to a number already used).
-- **Standard wording** for estimates and the invoice message, copied to each new document.
+- **Standard wording** for estimates and the invoice message, and **contract wording**, copied to each new document.
 - Last Contact colour thresholds, and the lists of service types, service tasks and extras.
 
 Every delete asks for confirmation first. The delete rules and the allowed statuses are enforced in the database as well as in the app.

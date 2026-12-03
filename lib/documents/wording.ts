@@ -24,14 +24,21 @@ function isKey(key: string): key is PlaceholderKey {
   return PLACEHOLDERS.some((p) => p.key === key);
 }
 
-/** The text with every known {placeholder} replaced; unknown ones are left as typed. */
-export function fillWording(text: string, values: WordingValues): string {
-  return text.replace(PLACEHOLDER, (match, key: string) => (isKey(key) ? values[key] : match));
+/**
+ * The text with every {placeholder} that has a value replaced; others are left as typed.
+ * Estimates and invoices use WordingValues; contracts their own (lib/contracts/wording.ts).
+ */
+export function fillWording(text: string, values: Readonly<Record<string, string>>): string {
+  return text.replace(PLACEHOLDER, (match, key: string) => (Object.hasOwn(values, key) ? values[key] : match));
 }
 
-/** Placeholders in the text that aren't known, e.g. a typo like {deposti}. */
-export function unknownPlaceholders(text: string): string[] {
-  const unknown = [...text.matchAll(PLACEHOLDER)].map((m) => m[1]).filter((key) => !isKey(key));
+/**
+ * Placeholders in the text that aren't known, e.g. a typo like {deposti}. Known are the
+ * estimate placeholders, or the keys given (a contract's).
+ */
+export function unknownPlaceholders(text: string, keys?: readonly string[]): string[] {
+  const known = (key: string) => (keys ? keys.includes(key) : isKey(key));
+  const unknown = [...text.matchAll(PLACEHOLDER)].map((m) => m[1]).filter((key) => !known(key));
   return [...new Set(unknown)];
 }
 

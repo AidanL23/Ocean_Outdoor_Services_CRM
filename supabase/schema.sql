@@ -1,6 +1,6 @@
 -- robbie_CRM schema, reconstructed from information_schema and pg_constraint
 -- exports of the live Supabase project. Structure only, no data.
--- Current as of supabase/migrations/008_estimates_and_documents.sql. Every migration is
+-- Current as of supabase/migrations/009_contracts.sql. Every migration is
 -- safe to re-run, so a database built from this file can still have them all applied.
 -- Not captured: RLS settings, functions and triggers (app uses the service-role key).
 -- save_service_agreement() is defined in migration 003 and replaced in 004; 004 also adds
@@ -157,6 +157,29 @@ create table public.app_settings (
   estimate_approval_text text not null default
     'To approve this estimate, reply by email or text confirming your approval. Once approved, please send the {deposit} deposit by {payment_method}. We will then confirm the project schedule and coordinate the next steps.',
   invoice_message text not null default 'Thank you for working with us!',
+  -- Contract wording (009).
+  contract_overview_text text not null default
+    '{company_name} is pleased to submit this proposal for {service_type} services. Our goal is to keep your property healthy, well-manicured, and visually appealing throughout the year. We will provide service visits in alignment with the season in Eastern North Carolina. Each visit will include mowing, edging, trimming, and blowing to ensure your lawn and surrounding areas are neat and well-maintained.',
+  contract_objective_text text not null default
+    '- To maintain a natural, healthy, and clean property',
+  contract_billing_text text not null default
+    '*Billing occurs at the end of the month for the per month amount and any other services or materials provided',
+  contract_additional_services_text text not null default
+    '10% discount rate of normal service cost:' || E'\n' ||
+    '- Planting' || E'\n' || '- Sod Installation' || E'\n' || '- Tree Work' || E'\n' || '- Mulch' || E'\n' ||
+    '- Shrub Removal/Installation' || E'\n' || '- Interior or Outside Structure Demolition' || E'\n' ||
+    '- Junk Removal' || E'\n' || '- General Service Work' || E'\n' || '- Storm Damage',
+  contract_pet_waste_text text not null default
+    'For the health and safety of our team, as well as the cleanliness of our equipment and materials, we respectfully require that all pet waste be removed from the service area prior to our arrival. In the event that a crew member steps in or equipment comes into contact with pet waste during service, a $20 Pet Waste Cleaning Fee will be applied to the invoice. Pet waste not only creates an unsanitary work environment, but can also transfer onto our tools, machinery, and vehicles, potentially spreading to other properties we service. While we hope to never have to apply this fee, it is necessary to maintain a clean, safe, and professional standard for all our clients and staff.',
+  contract_contact_text text not null default
+    '(Contact with any questions or recommended changes with proposal)' || E'\n' ||
+    '{company_name}' || E'\n' || '{company_phone}' || E'\n' || '{company_email}',
+  contract_footer_text text not null default
+    'This quote is good for 7 days.' || E'\n' ||
+    'If signed, the contract is valid for 12 months/1 Year.' || E'\n' ||
+    'A fee of 10% will be added each month to any bill not paid within 15 days.',
+  contract_calendar_note_text text not null default
+    '*Weather permitting, services will be within one or two days of the highlighted scheduled day',
   constraint app_settings_last_contact_thresholds_check check (
     last_contact_green_days >= 0
     and last_contact_yellow_days > last_contact_green_days
@@ -170,7 +193,7 @@ create table public.app_settings (
   )
 );
 -- ^ company profile, document defaults and next numbers as of
---   supabase/migrations/006_company_and_numbering.sql; wording as of 008
+--   supabase/migrations/006_company_and_numbering.sql; wording as of 008 and 009
 
 create view public.client_last_contact
 with (security_invoker = true) as
@@ -325,11 +348,35 @@ create table public.payments (
 );
 create index payments_invoice_id_idx on public.payments (invoice_id);
 
+-- Phase 6b (009_contracts.sql) ------------------------------------------------------------
+
+create table public.agreement_contracts (
+  id uuid primary key default gen_random_uuid(),
+  agreement_id uuid not null references public.service_agreements (id) on delete cascade,
+  version integer not null constraint agreement_contracts_version_check check (version >= 1),
+  status text not null default 'draft'
+    constraint agreement_contracts_status_check check (status in ('draft', 'sent', 'accepted', 'declined')),
+  overview_text text not null default '',
+  objective_text text not null default '',
+  billing_text text not null default '',
+  additional_services_text text not null default '',
+  pet_waste_text text not null default '',
+  contact_text text not null default '',
+  footer_text text not null default '',
+  calendar_note_text text not null default '',
+  created_at timestamptz not null default now(),
+  constraint agreement_contracts_version_key unique (agreement_id, version)
+);
+
+-- An estimate's or invoice's PDF, or (009) a contract's.
 create table public.document_pdfs (
   id uuid primary key default gen_random_uuid(),
-  invoice_id uuid not null references public.invoices (id) on delete cascade,
+  invoice_id uuid references public.invoices (id) on delete cascade,
+  contract_id uuid references public.agreement_contracts (id) on delete cascade,
   file_name text not null,
   storage_path text not null unique,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint document_pdfs_owner_check check (num_nonnulls(invoice_id, contract_id) = 1)
 );
 create index document_pdfs_invoice_id_idx on public.document_pdfs (invoice_id);
+create index document_pdfs_contract_id_idx on public.document_pdfs (contract_id);

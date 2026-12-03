@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase/server";
+import { removeStoredPdfs, storedPdfPaths } from "@/lib/documents/cleanup";
 import {
   isAgreementStatus,
   statusAfterSave,
@@ -176,14 +177,27 @@ export async function endAgreement(agreementId: string) {
 }
 
 /**
- * Deletes an agreement with its schedule, tasks and visits, then opens the client.
- * Refused once a visit is marked done or an extra is logged (end it instead).
+ * Deletes an agreement with its schedule, tasks, visits and contracts (with their saved PDFs),
+ * then opens the client. Refused once a visit is marked done, an extra is logged or a contract
+ * is accepted (end it instead).
  */
 export async function deleteAgreement(agreementId: string) {
+  // An accepted contract is kept on record, like the agreement's work: end it instead.
+  const { count: accepted, error: acceptedError } = await supabase
+    .from("agreement_contracts")
+    .select("id", { count: "exact", head: true })
+    .eq("agreement_id", agreementId)
+    .eq("status", "accepted");
+  if (acceptedError) throw new Error(acceptedError.message);
+  if (accepted) throw new Error("This agreement has an accepted contract, so it can't be deleted. End it instead.");
+
+  // Its other contracts are deleted with it: read their stored PDFs first, to remove them after.
+  const pdfs = await storedPdfPaths({ agreementId });
   const { data: clientId, error } = await supabase.rpc("delete_agreement", {
     p_agreement_id: agreementId,
   });
   if (error) throw new Error(error.message);
+  await removeStoredPdfs(pdfs);
   revalidateAgreement(clientId, agreementId);
   redirect(`/clients/${clientId}`);
 }

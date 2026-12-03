@@ -57,6 +57,62 @@ export type Database = {
           },
         ]
       }
+      agreement_contracts: {
+        Row: {
+          additional_services_text: string
+          agreement_id: string
+          billing_text: string
+          calendar_note_text: string
+          contact_text: string
+          created_at: string
+          footer_text: string
+          id: string
+          objective_text: string
+          overview_text: string
+          pet_waste_text: string
+          status: string
+          version: number
+        }
+        Insert: {
+          additional_services_text?: string
+          agreement_id: string
+          billing_text?: string
+          calendar_note_text?: string
+          contact_text?: string
+          created_at?: string
+          footer_text?: string
+          id?: string
+          objective_text?: string
+          overview_text?: string
+          pet_waste_text?: string
+          status?: string
+          version: number
+        }
+        Update: {
+          additional_services_text?: string
+          agreement_id?: string
+          billing_text?: string
+          calendar_note_text?: string
+          contact_text?: string
+          created_at?: string
+          footer_text?: string
+          id?: string
+          objective_text?: string
+          overview_text?: string
+          pet_waste_text?: string
+          status?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agreement_contracts_agreement_id_fkey"
+            columns: ["agreement_id"]
+            isOneToOne: false
+            referencedRelation: "service_agreements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agreement_extras: {
         Row: {
           agreement_id: string
@@ -233,6 +289,14 @@ export type Database = {
           company_name: string
           company_address: string
           company_phone: string
+          contract_additional_services_text: string
+          contract_billing_text: string
+          contract_calendar_note_text: string
+          contract_contact_text: string
+          contract_footer_text: string
+          contract_objective_text: string
+          contract_overview_text: string
+          contract_pet_waste_text: string
           company_email: string
           sender_email: string
           payment_instructions: string
@@ -255,6 +319,14 @@ export type Database = {
           company_name?: string
           company_address?: string
           company_phone?: string
+          contract_additional_services_text?: string
+          contract_billing_text?: string
+          contract_calendar_note_text?: string
+          contract_contact_text?: string
+          contract_footer_text?: string
+          contract_objective_text?: string
+          contract_overview_text?: string
+          contract_pet_waste_text?: string
           company_email?: string
           sender_email?: string
           payment_instructions?: string
@@ -277,6 +349,14 @@ export type Database = {
           company_name?: string
           company_address?: string
           company_phone?: string
+          contract_additional_services_text?: string
+          contract_billing_text?: string
+          contract_calendar_note_text?: string
+          contract_contact_text?: string
+          contract_footer_text?: string
+          contract_objective_text?: string
+          contract_overview_text?: string
+          contract_pet_waste_text?: string
           company_email?: string
           sender_email?: string
           payment_instructions?: string
@@ -322,27 +402,37 @@ export type Database = {
       }
       document_pdfs: {
         Row: {
+          contract_id: string | null
           created_at: string
           file_name: string
           id: string
-          invoice_id: string
+          invoice_id: string | null
           storage_path: string
         }
         Insert: {
+          contract_id?: string | null
           created_at?: string
           file_name: string
           id?: string
-          invoice_id: string
+          invoice_id?: string | null
           storage_path: string
         }
         Update: {
+          contract_id?: string | null
           created_at?: string
           file_name?: string
           id?: string
-          invoice_id?: string
+          invoice_id?: string | null
           storage_path?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "document_pdfs_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "agreement_contracts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "document_pdfs_invoice_id_fkey"
             columns: ["invoice_id"]
