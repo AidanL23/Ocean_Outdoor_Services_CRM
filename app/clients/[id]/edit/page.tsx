@@ -60,7 +60,12 @@ export default async function EditClientPage({
 
       <Card className="mt-6">
         <CardTitle>Delete Client</CardTitle>
-        {usage.invoices > 0 ? (
+        {usage.invoices > 0 && usage.invoices === usage.drafts ? (
+          <p className="text-sm text-gray-600">
+            {client.name} has {plural(usage.drafts, "draft invoice")}. Delete {usage.drafts === 1 ? "it" : "them"} first,
+            then this client can be deleted.
+          </p>
+        ) : usage.invoices > 0 ? (
           <p className="text-sm text-gray-600">
             {client.name} has {plural(usage.invoices, "invoice")}, so they can&apos;t be deleted.
             Set their status to Past Client instead.

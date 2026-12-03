@@ -151,7 +151,7 @@ Run server actions and queries against the test project.
 
 **Phase 5 (company settings and numbering)**
 - New projects get the next P number, one after another, and the next number moves on; a number given on insert (an import) is kept and the next number moves past it; a project's number can't change.
-- A project's invoices are P1087, P1087-2, P1087-3 (a void one keeps its number); an invoice with no project gets the next M number; an imported M number moves the next one past it.
+- A project's invoices are P1087, P1087-2, P1087-3 (a void one keeps its number); an invoice with no project gets the next M number (since Phase 7, when finalised); an imported M number moves the next one past it.
 - An invoice's number, client and project can't change (database trigger); editing the header leaves them alone.
 - New and edited invoices reject a blank or invalid tax rate (G2).
 - Settings: a next P or M number at or below one already used is refused, by the database itself (migration 007, so no row limit or timing gap); a settings form left open while numbers were used saves its other fields without moving a next number back; the company profile saves and shows in the header; a logo uploads to the private `branding` bucket, and removing it deletes the file; a non-image logo is refused.
@@ -178,6 +178,14 @@ Run server actions and queries against the test project.
 - New Invoice takes only the client and project: the invoice starts with today's date, the due date, tax rate and message from settings, and opens its edit page; a project of another client and a missing client are refused (`tests/integration/edits.int.test.ts`, `parseNewInvoiceForm` unit tests).
 - On the edit page the due (good-until) date moves with the document date while it is still the settings' number of days after it, and stays once set by hand (`lib/documents/due-date.test.ts`).
 - The view and edit page layouts (button order, the Lines card on the edit page, the agreement's Delete card) are checked by hand (section 8).
+
+**Phase 7 (monthly maintenance invoices)**
+- Drafting a month makes one draft per client: the flat charge and the month's extras (October at 702 Orange St: $146 plus extras), per-visit visits marked done only; running again adds nothing; a future month is refused.
+- An extra logged or a visit marked done afterwards joins the open draft, and comes off when removed or undone.
+- Finalising gives the next M number; what is then billed can't be removed or changed (visit, extra, line); something logged late goes on a new draft.
+- Deleting a draft frees its items and uses up no number; voiding frees them; uncollectible keeps them billed; a draft can only be finalised or deleted, and nothing goes back to draft (database).
+- A visit moved within its month keeps the price typed on its draft line; a changed agreement price rebuilds draft lines; once billed, the start month and billing type can't change, the billing months can't drop below a billed month and the agreement can't be deleted; Finalise keeps a due date set by hand.
+- Built in `tests/integration/maintenance.int.test.ts`. Which months bill and what lines they make are unit tested in `lib/invoices/maintenance.test.ts`. The buttons and “billed on” links are checked by hand.
 
 ## 7. End-to-end tests (stage 4, last)
 

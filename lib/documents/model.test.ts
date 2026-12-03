@@ -31,6 +31,25 @@ const invoice = (payments = [DEPOSIT_1061]) =>
     company: COMPANY,
   });
 
+describe("buildDocumentModel: a maintenance invoice (no project)", () => {
+  const build = (job_id: string | null) =>
+    buildDocumentModel({
+      doc: { ...INVOICE_1061, job_id },
+      lines: INVOICE_1061_LINES,
+      payments: [],
+      clientName: CLIENT,
+      address: ADDRESS,
+      company: COMPANY,
+    });
+
+  it("says Pricing and Total, where a project invoice says Project", () => {
+    expect(build(null).pricingHeading).toBe("Pricing");
+    expect(build(null).pricingRows[0].label).toBe("Total");
+    expect(build("job").pricingHeading).toBe("Project Pricing");
+    expect(build("job").pricingRows[0].label).toBe("Total Project");
+  });
+});
+
 describe("buildDocumentModel: the 1061 estimate", () => {
   it("has the V4 header facts and bill-to address", () => {
     const m = estimate();

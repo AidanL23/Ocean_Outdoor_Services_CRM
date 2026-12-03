@@ -10,7 +10,8 @@ import { plural } from "@/lib/utils";
 import { createContract } from "@/app/contracts/actions";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { AgreementVisits } from "@/components/agreement-visits";
-import { loadAgreement } from "@/lib/agreements/load";
+import { loadAgreement, loadBilling } from "@/lib/agreements/load";
+import { BilledTag } from "./billed-tag";
 import { intervalLabel } from "@/lib/agreements/constants";
 import { agreementPriceLabel, formatMoney } from "@/lib/agreements/format";
 import { formatDate, generateVisits, visitTotal } from "@/lib/agreements/schedule";
@@ -41,7 +42,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
   // Visits and extras are recorded once an agreement is active; a draft's are only planned.
   const recording = a.status !== "draft";
 
-  const [{ data: renewals, error }, extraServices, contracts, contractPdfs] = await Promise.all([
+  const [{ data: renewals, error }, extraServices, contracts, contractPdfs, billing] = await Promise.all([
     supabase
       .from("service_agreements")
       .select("id, start_date, status")
@@ -58,6 +59,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
       .select("id, file_name, created_at, agreement_contracts!inner(agreement_id)")
       .eq("agreement_contracts.agreement_id", id)
       .order("created_at", { ascending: false }),
+    loadBilling(id),
   ]);
   if (error) throw new Error(error.message);
   if (contracts.error) throw new Error(contracts.error.message);
@@ -71,7 +73,9 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
   const term = { startDate: a.start_date, endDate: a.end_date };
   const extraOptions = extraServices.filter((e) => e.active);
   const hasAcceptedContract = contracts.data.some((c) => c.status === "accepted");
-  const canDelete = canDeleteAgreement(visits, extras.length) && !hasAcceptedContract;
+  // A month on a finalised invoice (a draft's lines just come off with the agreement).
+  const hasBilledMonth = [...billing.months.values()].some((b) => b.number !== null);
+  const canDelete = canDeleteAgreement(visits, extras.length) && !hasAcceptedContract && !hasBilledMonth;
   // Dates the schedule gives; any other visit was added or moved by hand.
   const scheduled = new Set(
     generateVisits(
@@ -91,6 +95,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
       notes: v.notes,
       price: v.price,
       added: parts.length > 0 && !scheduled.has(v.visit_date),
+      billed: billing.visits.get(v.id),
     })),
     extras.map((e) => ({
       id: e.id,
@@ -99,7 +104,9 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
       description: e.description,
       price: e.price,
       notes: e.notes,
-    }))
+      billed: billing.extras.get(e.id),
+    })),
+    [...billing.months.keys()]
   );
 
   return (
@@ -305,7 +312,15 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
                   <section key={m.month}>
                     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 pb-1 text-sm">
                       <h3 className="font-medium text-gray-900">{m.label}</h3>
-                      <span className="tabular-nums text-gray-500">{summary.join(" · ")}</span>
+                      <span className="tabular-nums text-gray-500">
+                        {summary.join(" · ")}
+                        {billing.months.has(m.month) && (
+                          <>
+                            {" · monthly charge "}
+                            <BilledTag billed={billing.months.get(m.month)!} />
+                          </>
+                        )}
+                      </span>
                     </div>
                     <ul>
                       {m.visits.map((v) => (
@@ -369,7 +384,9 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
             <p className="text-sm text-gray-600">
               {hasAcceptedContract
                 ? "This agreement has an accepted contract, so it can't be deleted."
-                : "This agreement has visits marked done or extras logged, so it can't be deleted."}{" "}
+                : canDeleteAgreement(visits, extras.length)
+                  ? "This agreement has a monthly charge on a finalised invoice, so it can't be deleted."
+                  : "This agreement has visits marked done or extras logged, so it can't be deleted."}{" "}
               {a.status === "active"
                 ? "End it instead."
                 : a.status === "draft"

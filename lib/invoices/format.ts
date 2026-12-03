@@ -28,8 +28,9 @@ export function splitAddress(address: string | null) {
 
 /**
  * An invoice's number as shown. New ones are P1087, P1087-2 or M11001 (migration 006);
- * invoices from before Phase 5 kept their plain number, shown as #12.
+ * invoices from before Phase 5 kept their plain number, shown as #12. A draft has none yet.
  */
-export function invoiceNumberLabel(number: string): string {
+export function invoiceNumberLabel(number: string | null): string {
+  if (number === null) return "Draft";
   return /^\d+$/.test(number) ? `#${number}` : number;
 }

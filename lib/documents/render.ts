@@ -89,7 +89,7 @@ export function renderDocumentHtml(doc: DocumentModel): string {
 
   const sections: string[] = [];
   if (doc.summary) sections.push(`<h2>Summary:</h2>\n${paragraphsHtml(doc.summary)}`);
-  sections.push(`<h2>Project Pricing</h2>
+  sections.push(`<h2>${doc.pricingHeading}</h2>
 <table>
 <thead><tr>${doc.showLineDates ? `<th class="date">Date</th>` : ""}<th>Description</th><th class="amount">Amount</th></tr></thead>
 <tbody>

@@ -1,6 +1,6 @@
 -- robbie_CRM schema, reconstructed from information_schema and pg_constraint
 -- exports of the live Supabase project. Structure only, no data.
--- Current as of supabase/migrations/009_contracts.sql. Every migration is
+-- Current as of supabase/migrations/010_maintenance_invoices.sql. Every migration is
 -- safe to re-run, so a database built from this file can still have them all applied.
 -- Not captured: RLS settings, functions and triggers (app uses the service-role key).
 -- save_service_agreement() is defined in migration 003 and replaced in 004; 004 also adds
@@ -11,6 +11,9 @@
 -- (app_settings_next_numbers); it changes no table. 008 replaces the invoices_number trigger
 -- (numbers per document type), delete_client() and delete_job(), adds
 -- create_invoice_from_estimate() and delete_estimate(), and the "documents" Storage bucket.
+-- 010 replaces invoices_number (a draft maintenance invoice has no number until finalised),
+-- adds add_to_maintenance_draft() and the triggers that protect billed visits, extras,
+-- agreements and lines, and releases a void invoice's lines.
 
 create table public.clients (
   id uuid primary key default gen_random_uuid(),
@@ -77,7 +80,8 @@ create table public.invoices (
   created_at timestamptz not null default now(),
   status_reason text,
   status_date date,
-  number text not null,
+  -- Null only on a draft maintenance invoice (010).
+  number text,
   document_type text not null default 'invoice'
     constraint invoices_document_type_check check (document_type in ('estimate', 'invoice')),
   title text,
@@ -90,10 +94,22 @@ create table public.invoices (
   approval_text text,
   payment_method_text text,
   estimate_id uuid references public.invoices (id),
+  -- The month a drafted maintenance invoice bills (010).
+  billing_month date,
+  constraint invoices_draft_check check (
+    case
+      when document_type = 'invoice' and status = 'draft' then number is null and job_id is null
+      else number is not null
+    end
+  ),
+  constraint invoices_billing_month_check check (
+    billing_month is null
+    or (document_type = 'invoice' and job_id is null and extract(day from billing_month) = 1)
+  ),
   constraint invoices_document_number_key unique (document_type, number),
   constraint invoices_status_check check (
     case document_type
-      when 'invoice' then status in ('unpaid', 'paid', 'void', 'uncollectible')
+      when 'invoice' then status in ('draft', 'unpaid', 'paid', 'void', 'uncollectible')
       else status in ('draft', 'sent', 'accepted', 'declined', 'expired')
     end
   ),
@@ -110,6 +126,8 @@ create table public.invoices (
 );
 create index invoices_job_id_idx on public.invoices (job_id);
 create index invoices_estimate_id_idx on public.invoices (estimate_id);
+create unique index invoices_draft_month_key on public.invoices (client_id, billing_month)
+  where status = 'draft' and billing_month is not null;
 -- ^ status_reason and status_date as of supabase/migrations/005_edit_delete.sql;
 --   number as of supabase/migrations/006_company_and_numbering.sql;
 --   document_type, the status CHECK per type, the document fields and number unique per
@@ -380,3 +398,25 @@ create table public.document_pdfs (
 );
 create index document_pdfs_invoice_id_idx on public.document_pdfs (invoice_id);
 create index document_pdfs_contract_id_idx on public.document_pdfs (contract_id);
+
+-- Phase 7 (010_maintenance_invoices.sql) --------------------------------------------------
+
+alter table public.service_agreements add column ended_on date;
+
+-- What a line bills: a flat-monthly agreement's month, a visit or an extra.
+alter table public.invoice_line_items
+  add column agreement_id uuid references public.service_agreements (id) on delete set null,
+  add column billing_month date,
+  add column visit_id uuid references public.agreement_visits (id) on delete set null,
+  add column extra_id uuid references public.agreement_extras (id) on delete set null,
+  add column billing_released boolean not null default false,
+  add constraint invoice_line_items_source_check check (
+    num_nonnulls(agreement_id, visit_id, extra_id) <= 1
+    and (agreement_id is null or billing_month is not null)
+  );
+create unique index invoice_line_items_month_key on public.invoice_line_items (agreement_id, billing_month)
+  where agreement_id is not null and not billing_released;
+create unique index invoice_line_items_visit_key on public.invoice_line_items (visit_id)
+  where visit_id is not null and not billing_released;
+create unique index invoice_line_items_extra_key on public.invoice_line_items (extra_id)
+  where extra_id is not null and not billing_released;

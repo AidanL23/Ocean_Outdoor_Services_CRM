@@ -43,7 +43,7 @@ const REASONED: Record<Reasoned, { label: string; question: string; confirm: str
 
 /**
  * The invoice's status buttons: Mark Paid / Unpaid, and Void and Mark Uncollectible,
- * which ask for a reason and a date. Nothing shows on a void invoice.
+ * which ask for a reason and a date. Nothing shows on a void or draft invoice.
  */
 export function InvoiceStatusControls({
   invoiceId,
@@ -65,7 +65,7 @@ export function InvoiceStatusControls({
     initial
   );
 
-  if (status === "void") return null;
+  if (status === "void" || status === "draft") return null;
 
   if (asking) {
     const text = REASONED[asking];
@@ -235,12 +235,14 @@ export function LineItemRow({
   item,
   cells,
   locked,
+  removable = true,
 }: {
   invoiceId: string;
   itemId: string;
   item: LineItemValues;
   cells: string[];
   locked: boolean;
+  removable?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [state, formAction, pending] = useActionState(
@@ -287,13 +289,15 @@ export function LineItemRow({
             <Button type="button" variant="ghost" className={small} onClick={() => setEditing(true)}>
               Edit
             </Button>
-            <ConfirmButton
-              action={deleteLineItem.bind(null, invoiceId, itemId)}
-              label="Remove"
-              question={`Remove "${item.description}"?`}
-              confirmLabel="Remove line"
-              className={small}
-            />
+            {removable && (
+              <ConfirmButton
+                action={deleteLineItem.bind(null, invoiceId, itemId)}
+                label="Remove"
+                question={`Remove "${item.description}"?`}
+                confirmLabel="Remove line"
+                className={small}
+              />
+            )}
           </div>
         )}
       </Td>

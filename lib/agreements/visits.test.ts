@@ -126,6 +126,14 @@ describe("removedAttachedVisits", () => {
 });
 
 describe("groupVisitsAndExtras", () => {
+  it("includes a billed month with nothing logged, in order", () => {
+    const months = groupVisitsAndExtras([{ date: "2026-03-03", status: "done" }], [], ["2026-01", "2026-03"]);
+    expect(months.map((m) => [m.month, m.visits.length])).toEqual([
+      ["2026-01", 0],
+      ["2026-03", 1],
+    ]);
+  });
+
   const visits = [
     { date: "2026-03-17", status: "skipped" },
     { date: "2026-03-03", status: "done" },

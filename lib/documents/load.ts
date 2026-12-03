@@ -4,6 +4,7 @@ import { getCompanySettings } from "@/lib/settings";
 import { isDocumentType } from "@/lib/invoices/status";
 import { buildDocumentModel, type DocumentModel } from "./model";
 import { documentFileName } from "./file-name";
+import { sharedAddress } from "@/lib/invoices/maintenance";
 import { renderDocumentHtml } from "./render";
 
 /** The company logo as a data: URI, so the document needs nothing else to show it. */
@@ -13,6 +14,23 @@ export async function logoDataUri(path: string | null): Promise<string | null> {
   if (error) return null;
   const bytes = Buffer.from(await data.arrayBuffer());
   return `data:${data.type || "image/png"};base64,${bytes.toString("base64")}`;
+}
+
+/** The property shared by the agreements an invoice's lines bill, or null. */
+async function billedAddress(invoiceId: string): Promise<string | null> {
+  const of = "service_agreements(properties(address))";
+  const { data, error } = await supabase
+    .from("invoice_line_items")
+    .select(`${of}, agreement_visits(${of}), agreement_extras(${of})`)
+    .eq("invoice_id", invoiceId);
+  if (error) throw new Error(error.message);
+  const addresses = data.flatMap((line) => {
+    const agreement =
+      line.service_agreements ?? line.agreement_visits?.service_agreements ?? line.agreement_extras?.service_agreements;
+    // A line typed by hand bills no agreement.
+    return agreement ? [agreement.properties?.address ?? null] : [];
+  });
+  return sharedAddress(addresses);
 }
 
 export type LoadedDocument = {
@@ -26,8 +44,8 @@ export type LoadedDocument = {
 
 /**
  * An estimate or invoice ready to show or print: its model, HTML and file name. The address
- * is the project's property, or for a maintenance invoice (no project) the client's first
- * property. Null if the document doesn't exist.
+ * is the project's property. For a maintenance invoice (no project) it is the property its
+ * billed agreements share, else the client's first. Null if the document doesn't exist.
  */
 export async function loadDocument(id: string): Promise<LoadedDocument | null> {
   const { data: doc, error } = await supabase
@@ -67,7 +85,8 @@ export async function loadDocument(id: string): Promise<LoadedDocument | null> {
   if (payments.error) throw new Error(payments.error.message);
   if (clientProperty.error) throw new Error(clientProperty.error.message);
 
-  const address = doc.jobs?.properties?.address ?? clientProperty.data?.address ?? null;
+  const billed = doc.job_id ? null : await billedAddress(id);
+  const address = doc.jobs?.properties?.address ?? billed ?? clientProperty.data?.address ?? null;
   const model = buildDocumentModel({
     doc: {
       ...doc,
@@ -102,7 +121,7 @@ export async function loadDocument(id: string): Promise<LoadedDocument | null> {
     html: renderDocumentHtml(model),
     fileName: documentFileName({
       type: doc.document_type,
-      number: doc.number,
+      number: doc.number ?? "Draft",
       title: doc.title,
       address,
       date: doc.invoice_date,

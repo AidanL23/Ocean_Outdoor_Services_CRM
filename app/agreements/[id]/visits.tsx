@@ -12,6 +12,8 @@ import { formatMoney } from "@/lib/agreements/format";
 import { moneyInputValue } from "@/lib/agreements/input";
 import { formatDate } from "@/lib/agreements/schedule";
 import type { Term } from "@/lib/agreements/visits";
+import type { BilledOn } from "@/lib/agreements/load";
+import { BilledTag } from "./billed-tag";
 import { keepOnError, type Kept } from "@/lib/form-state";
 import {
   addExtra,
@@ -31,8 +33,19 @@ export type VisitRow = {
   price: number;
   /** Not on the schedule: a one-off visit, or one moved off its scheduled date. */
   added: boolean;
+  billed?: BilledOn;
 };
-export type ExtraRow = { id: string; date: string; description: string; price: number; notes: string | null };
+export type ExtraRow = {
+  id: string;
+  date: string;
+  description: string;
+  price: number;
+  notes: string | null;
+  billed?: BilledOn;
+};
+
+/** On a finalised invoice: it can't be removed until that invoice is voided. */
+const isFinal = (billed: BilledOn | undefined) => billed !== undefined && billed.number !== null;
 export type ExtraOption = { id: string; name: string; default_price: number | null };
 
 const initial: Kept<VisitFormState> = { error: null, saved: false };
@@ -55,15 +68,18 @@ export function ExtraLine({ extra, showDate }: { extra: ExtraRow; showDate?: boo
       <span className="text-gray-900">{extra.description}</span>
       <span className="tabular-nums text-gray-900">{formatMoney(extra.price)}</span>
       {extra.notes && <span className="text-gray-500">{extra.notes}</span>}
-      <span className="ml-auto">
-        <ConfirmButton
-          action={removeExtra.bind(null, extra.id)}
-          label="Remove"
-          question={`Remove ${extra.description} (${formatMoney(extra.price)})?`}
-          confirmLabel="Remove extra"
-          className={small}
-        />
-      </span>
+      {extra.billed && <BilledTag billed={extra.billed} />}
+      {!isFinal(extra.billed) && (
+        <span className="ml-auto">
+          <ConfirmButton
+            action={removeExtra.bind(null, extra.id)}
+            label="Remove"
+            question={`Remove ${extra.description} (${formatMoney(extra.price)})?`}
+            confirmLabel="Remove extra"
+            className={small}
+          />
+        </span>
+      )}
     </li>
   );
 }
@@ -217,6 +233,7 @@ export function VisitItem({
         )}
         {showPrice && <span className="text-sm tabular-nums text-gray-600">{formatMoney(visit.price)}</span>}
         {visit.notes && <span className="text-sm text-gray-600 whitespace-pre-line">{visit.notes}</span>}
+        {visit.billed && <BilledTag billed={visit.billed} />}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <form action={statusAction} className="flex gap-1.5">
             {visit.status === "planned" ? (
@@ -252,7 +269,7 @@ export function VisitItem({
           <Button type="button" variant="secondary" className={small} onClick={() => setMode(mode === "extra" ? "view" : "extra")}>
             Add extra
           </Button>
-          {visit.status === "planned" && (
+          {visit.status === "planned" && !isFinal(visit.billed) && (
             <ConfirmButton
               action={removeVisit.bind(null, visit.id)}
               label="Remove"

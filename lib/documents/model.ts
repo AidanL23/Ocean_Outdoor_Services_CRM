@@ -9,7 +9,10 @@ import { fillWording, withoutDeposit, type WordingValues } from "./wording";
 
 export type DocumentRow = {
   document_type: DocumentType;
-  number: string;
+  /** The project; null on a maintenance invoice, which doesn't say "Project". */
+  job_id?: string | null;
+  /** null on a draft invoice. */
+  number: string | null;
   title: string | null;
   summary: string | null;
   invoice_date: string;
@@ -58,6 +61,7 @@ export type DocumentModel = {
   /** Label and value pairs beside the bill-to block: number, date, good until / due by. */
   facts: { label: string; value: string }[];
   summary: string;
+  pricingHeading: "Project Pricing" | "Pricing";
   /** Estimates have no date column; invoices always do (as on V4). */
   showLineDates: boolean;
   lines: { date: string; description: string; amount: string }[];
@@ -90,6 +94,7 @@ export function buildDocumentModel({
   company: Company;
 }): DocumentModel {
   const estimate = doc.document_type === "estimate";
+  const maintenance = !estimate && doc.job_id === null;
   const allowance = estimate ? doc.allowance_amount : null;
   const deposit = estimate ? doc.deposit_amount : null;
   // An estimate's own payments (a deposit received) aren't shown on it.
@@ -126,7 +131,7 @@ export function buildDocumentModel({
     pricingRows.push({ label: `Tax (${formatTaxRate(doc.tax_rate)})`, amount: formatMoney(totals.tax) });
   }
   pricingRows.push({
-    label: estimate ? "Expected Project Price" : "Total Project",
+    label: estimate ? "Expected Project Price" : maintenance ? "Total" : "Total Project",
     amount: formatMoney(totals.total),
     emphasis: "total",
   });
@@ -161,16 +166,17 @@ export function buildDocumentModel({
   return {
     type: doc.document_type,
     heading: estimate ? "ESTIMATE" : "INVOICE",
-    number: doc.number,
+    number: doc.number ?? "DRAFT",
     title: doc.title?.trim() ?? "",
     company,
     billTo: { name: clientName, lines: [line1, line2].filter(Boolean) },
     facts: [
-      { label: estimate ? "ESTIMATE #:" : "INVOICE #:", value: doc.number },
+      { label: estimate ? "ESTIMATE #:" : "INVOICE #:", value: doc.number ?? "DRAFT" },
       { label: "DATE:", value: formatLongDate(doc.invoice_date) },
       ...(doc.due_date ? [{ label: estimate ? "GOOD UNTIL:" : "DUE BY:", value: formatLongDate(doc.due_date) }] : []),
     ],
     summary: doc.summary?.trim() ?? "",
+    pricingHeading: maintenance ? "Pricing" : "Project Pricing",
     showLineDates: !estimate,
     lines: lines.map((line) => ({
       date: formatShortDate(line.line_date),

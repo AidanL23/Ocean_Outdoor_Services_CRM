@@ -471,6 +471,11 @@ export type Database = {
       }
       invoice_line_items: {
         Row: {
+          agreement_id: string | null
+          billing_month: string | null
+          billing_released: boolean
+          extra_id: string | null
+          visit_id: string | null
           action: string | null
           created_at: string
           description: string
@@ -483,6 +488,11 @@ export type Database = {
           unit_price: number
         }
         Insert: {
+          agreement_id?: string | null
+          billing_month?: string | null
+          billing_released?: boolean
+          extra_id?: string | null
+          visit_id?: string | null
           action?: string | null
           created_at?: string
           description: string
@@ -495,6 +505,11 @@ export type Database = {
           unit_price?: number
         }
         Update: {
+          agreement_id?: string | null
+          billing_month?: string | null
+          billing_released?: boolean
+          extra_id?: string | null
+          visit_id?: string | null
           action?: string | null
           created_at?: string
           description?: string
@@ -514,10 +529,32 @@ export type Database = {
             referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "invoice_line_items_agreement_id_fkey"
+            columns: ["agreement_id"]
+            isOneToOne: false
+            referencedRelation: "service_agreements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_line_items_extra_id_fkey"
+            columns: ["extra_id"]
+            isOneToOne: false
+            referencedRelation: "agreement_extras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_line_items_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: false
+            referencedRelation: "agreement_visits"
+            referencedColumns: ["id"]
+          },
         ]
       }
       invoices: {
         Row: {
+          billing_month: string | null
           allowance_amount: number | null
           allowance_text: string | null
           approval_text: string | null
@@ -537,13 +574,14 @@ export type Database = {
           invoice_number: number
           job_id: string | null
           message: string | null
-          number: string
+          number: string | null
           status: string
           status_date: string | null
           status_reason: string | null
           tax_rate: number
         }
         Insert: {
+          billing_month?: string | null
           allowance_amount?: number | null
           allowance_text?: string | null
           approval_text?: string | null
@@ -563,13 +601,14 @@ export type Database = {
           invoice_number?: never
           job_id?: string | null
           message?: string | null
-          number?: string
+          number?: string | null
           status?: string
           status_date?: string | null
           status_reason?: string | null
           tax_rate?: number
         }
         Update: {
+          billing_month?: string | null
           allowance_amount?: number | null
           allowance_text?: string | null
           approval_text?: string | null
@@ -589,7 +628,7 @@ export type Database = {
           invoice_number?: never
           job_id?: string | null
           message?: string | null
-          number?: string
+          number?: string | null
           status?: string
           status_date?: string | null
           status_reason?: string | null
@@ -742,6 +781,7 @@ export type Database = {
       }
       service_agreements: {
         Row: {
+          ended_on: string | null
           billing_months: number | null
           billing_type: string
           client_id: string
@@ -759,6 +799,7 @@ export type Database = {
           status: string
         }
         Insert: {
+          ended_on?: string | null
           billing_months?: number | null
           billing_type: string
           client_id: string
@@ -776,6 +817,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          ended_on?: string | null
           billing_months?: number | null
           billing_type?: string
           client_id?: string
@@ -900,6 +942,18 @@ export type Database = {
         Args: { p_due_date: string | null; p_estimate_id: string; p_invoice_date: string }
         Returns: string
       }
+      add_to_maintenance_draft: {
+        Args: {
+          p_client_id: string
+          p_create: boolean
+          p_due_date: string
+          p_invoice_date: string
+          p_lines: Json
+          p_month: string
+          p_title: string
+        }
+        Returns: Json
+      }
       delete_agreement: {
         Args: { p_agreement_id: string }
         Returns: string
@@ -915,6 +969,18 @@ export type Database = {
       delete_job: {
         Args: { p_job_id: string }
         Returns: string
+      }
+      redate_on_drafts: {
+        Args: { p_column: string; p_date: string; p_id: string }
+        Returns: undefined
+      }
+      refuse_if_finalised: {
+        Args: { p_column: string; p_id: string }
+        Returns: undefined
+      }
+      release_from_drafts: {
+        Args: { p_column: string; p_id: string }
+        Returns: undefined
       }
       save_service_agreement: {
         Args: {

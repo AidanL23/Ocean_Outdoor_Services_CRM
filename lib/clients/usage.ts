@@ -22,8 +22,9 @@ export async function propertyUsage(propertyId: string) {
  * migration 008's delete_client). For the confirmation.
  */
 export async function clientUsage(clientId: string) {
-  const [invoices, estimates, estimatePayments, properties, jobs, notes, agreements, contracts] = await Promise.all([
+  const [invoices, drafts, estimates, estimatePayments, properties, jobs, notes, agreements, contracts] = await Promise.all([
     supabase.from("invoices").select("id", head).eq("client_id", clientId).eq("document_type", "invoice"),
+    supabase.from("invoices").select("id", head).eq("client_id", clientId).eq("document_type", "invoice").eq("status", "draft"),
     supabase.from("invoices").select("id", head).eq("client_id", clientId).eq("document_type", "estimate"),
     supabase.from("payments").select("id, invoices!inner(client_id)", head).eq("invoices.client_id", clientId),
     supabase.from("properties").select("id", head).eq("client_id", clientId),
@@ -37,6 +38,8 @@ export async function clientUsage(clientId: string) {
   ]);
   return {
     invoices: count(invoices),
+    // Included in invoices. A draft can be deleted, unlike the rest.
+    drafts: count(drafts),
     estimates: count(estimates),
     // With no invoices, every payment is on an estimate.
     estimatePayments: count(estimatePayments),

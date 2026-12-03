@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { finaliseInvoice } from "@/app/invoices/actions";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/field";
 import { keepOnError, type Kept } from "@/lib/form-state";
@@ -44,6 +45,33 @@ export function EstimateStatusControls({ estimateId, status }: { estimateId: str
       </form>
       <ErrorText error={state.error} />
     </div>
+  );
+}
+
+/** Gives a draft maintenance invoice its number. Asks first: afterwards it can only be voided. */
+export function FinaliseInvoiceButton({ invoiceId }: { invoiceId: string }) {
+  const [asking, setAsking] = useState(false);
+  const [state, formAction, pending] = useActionState(() => finaliseInvoice(invoiceId), initial);
+
+  return (
+    <form action={formAction} className="flex flex-col items-end gap-1">
+      {asking ? (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <p className="text-sm text-gray-700">Give it the next M number, dated today (a due date set by hand is kept)? It can&apos;t be deleted afterwards.</p>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Finalising…" : "Finalise invoice"}
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setAsking(false)}>
+            Cancel
+          </Button>
+        </div>
+      ) : (
+        <Button type="button" onClick={() => setAsking(true)}>
+          Finalise
+        </Button>
+      )}
+      <ErrorText error={state.error} />
+    </form>
   );
 }
 
