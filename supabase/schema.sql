@@ -1,6 +1,6 @@
 -- robbie_CRM schema, reconstructed from information_schema and pg_constraint
 -- exports of the live Supabase project. Structure only, no data.
--- Current as of supabase/migrations/006_company_and_numbering.sql. Every migration is
+-- Current as of supabase/migrations/008_estimates_and_documents.sql. Every migration is
 -- safe to re-run, so a database built from this file can still have them all applied.
 -- Not captured: RLS settings, functions and triggers (app uses the service-role key).
 -- save_service_agreement() is defined in migration 003 and replaced in 004; 004 also adds
@@ -8,7 +8,9 @@
 -- delete_client(), delete_job() and delete_agreement(). 006 adds the triggers that number
 -- projects and invoices (jobs_project_number, invoices_number) and the "branding" Storage bucket.
 -- 007 adds the trigger that keeps the next P/M numbers above every number used
--- (app_settings_next_numbers); it changes no table.
+-- (app_settings_next_numbers); it changes no table. 008 replaces the invoices_number trigger
+-- (numbers per document type), delete_client() and delete_job(), adds
+-- create_invoice_from_estimate() and delete_estimate(), and the "documents" Storage bucket.
 
 create table public.clients (
   id uuid primary key default gen_random_uuid(),
@@ -60,6 +62,8 @@ create index activity_logs_client_id_contact_date_idx
 
 -- invoice_number is an identity column (generation mode inferred as ALWAYS,
 -- since the generated types forbid supplying it on insert/update).
+-- Since 008 the table holds estimates too (document_type); on an estimate due_date is the
+-- "good until" date.
 create table public.invoices (
   id uuid primary key default gen_random_uuid(),
   invoice_number integer generated always as identity unique,
@@ -69,20 +73,47 @@ create table public.invoices (
   due_date date,
   message text,
   tax_rate numeric not null default 0.07,
-  status text not null default 'unpaid'
-    constraint invoices_status_check
-    check (status in ('unpaid', 'paid', 'void', 'uncollectible')),
+  status text not null default 'unpaid',
   created_at timestamptz not null default now(),
   status_reason text,
   status_date date,
-  number text not null unique,
+  number text not null,
+  document_type text not null default 'invoice'
+    constraint invoices_document_type_check check (document_type in ('estimate', 'invoice')),
+  title text,
+  summary text,
+  allowance_amount numeric(10, 2),
+  deposit_amount numeric(10, 2),
+  deposit_description text,
+  allowance_text text,
+  payment_terms_text text,
+  approval_text text,
+  payment_method_text text,
+  estimate_id uuid references public.invoices (id),
+  constraint invoices_document_number_key unique (document_type, number),
+  constraint invoices_status_check check (
+    case document_type
+      when 'invoice' then status in ('unpaid', 'paid', 'void', 'uncollectible')
+      else status in ('draft', 'sent', 'accepted', 'declined', 'expired')
+    end
+  ),
   constraint invoices_status_reason_check check (
     status not in ('void', 'uncollectible')
     or (status_reason is not null and btrim(status_reason) <> '' and status_date is not null)
-  )
+  ),
+  constraint invoices_estimate_job_check check (document_type = 'invoice' or job_id is not null),
+  constraint invoices_amounts_check check (
+    (allowance_amount is null or allowance_amount > 0)
+    and (deposit_amount is null or deposit_amount > 0)
+  ),
+  constraint invoices_estimate_id_check check (estimate_id is null or document_type = 'invoice')
 );
--- ^ status CHECK, status_reason and status_date as of supabase/migrations/005_edit_delete.sql;
---   number as of supabase/migrations/006_company_and_numbering.sql
+create index invoices_job_id_idx on public.invoices (job_id);
+create index invoices_estimate_id_idx on public.invoices (estimate_id);
+-- ^ status_reason and status_date as of supabase/migrations/005_edit_delete.sql;
+--   number as of supabase/migrations/006_company_and_numbering.sql;
+--   document_type, the status CHECK per type, the document fields and number unique per
+--   type as of supabase/migrations/008_estimates_and_documents.sql
 
 create table public.invoice_line_items (
   id uuid primary key default gen_random_uuid(),
@@ -116,6 +147,16 @@ create table public.app_settings (
   invoice_due_days integer not null default 10,
   next_project_number integer not null default 1001,
   next_maintenance_number integer not null default 11001,
+  -- Standard wording (008).
+  estimate_allowance_text text not null default
+    'The expected project price is {expected_price}, based on the site conditions currently known. If unforeseen conditions are discovered during the work, we will explain the issue and receive your approval before proceeding with any additional work.' || E'\n\n' ||
+    'Only actual, approved contingency costs will be added, up to a maximum of {allowance}. Any unused contingency will not be charged. The project will not exceed {max_price} unless a separate written change order is approved.',
+  estimate_payment_terms_text text not null default
+    'A {deposit} scheduling deposit is due upon acceptance. This allows {company_name} to reserve the schedule and secure the items needed to begin work.' || E'\n\n' ||
+    'The remaining base balance of {balance} is due upon project completion, along with any contingency costs approved during the project.',
+  estimate_approval_text text not null default
+    'To approve this estimate, reply by email or text confirming your approval. Once approved, please send the {deposit} deposit by {payment_method}. We will then confirm the project schedule and coordinate the next steps.',
+  invoice_message text not null default 'Thank you for working with us!',
   constraint app_settings_last_contact_thresholds_check check (
     last_contact_green_days >= 0
     and last_contact_yellow_days > last_contact_green_days
@@ -129,7 +170,7 @@ create table public.app_settings (
   )
 );
 -- ^ company profile, document defaults and next numbers as of
---   supabase/migrations/006_company_and_numbering.sql
+--   supabase/migrations/006_company_and_numbering.sql; wording as of 008
 
 create view public.client_last_contact
 with (security_invoker = true) as
@@ -269,3 +310,26 @@ create table public.agreement_extras (
 create index agreement_extras_agreement_id_idx on public.agreement_extras (agreement_id);
 create index agreement_extras_visit_id_idx on public.agreement_extras (visit_id);
 -- ^ extra_services and agreement_extras as of supabase/migrations/004_visits_and_extras.sql
+
+-- Phase 6a (008_estimates_and_documents.sql) -----------------------------------------
+
+create table public.payments (
+  id uuid primary key default gen_random_uuid(),
+  invoice_id uuid not null references public.invoices (id) on delete cascade,
+  payment_date date not null,
+  amount numeric(10, 2) not null constraint payments_amount_check check (amount > 0),
+  method text,
+  note text,
+  is_deposit boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index payments_invoice_id_idx on public.payments (invoice_id);
+
+create table public.document_pdfs (
+  id uuid primary key default gen_random_uuid(),
+  invoice_id uuid not null references public.invoices (id) on delete cascade,
+  file_name text not null,
+  storage_path text not null unique,
+  created_at timestamptz not null default now()
+);
+create index document_pdfs_invoice_id_idx on public.document_pdfs (invoice_id);

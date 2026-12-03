@@ -3,6 +3,7 @@ import { cache } from "react";
 import { supabase } from "@/lib/supabase/server";
 import { DEFAULT_CONTACT_THRESHOLDS, type ContactThresholds } from "@/lib/contact/last-contact";
 import type { CompanyProfile, DocumentSettings } from "@/lib/company/profile";
+import type { WordingSettings } from "@/lib/documents/input";
 
 /** Last Contact colour thresholds from the single app_settings row (defaults if the row is missing). */
 export async function getContactThresholds(): Promise<ContactThresholds> {
@@ -55,17 +56,18 @@ export async function getExtraServices() {
 }
 
 export type CompanySettings = CompanyProfile &
-  DocumentSettings & {
+  DocumentSettings &
+  WordingSettings & {
     /** Path of the logo in the "branding" Storage bucket; null if none. */
     logo_path: string | null;
   };
 
-/** The company profile, document defaults and next numbers (migration 006). */
+/** The company profile, document defaults, next numbers (migration 006) and standard wording (008). */
 export async function getCompanySettings(): Promise<CompanySettings> {
   const { data, error } = await supabase
     .from("app_settings")
     .select(
-      "company_name, company_address, company_phone, company_email, sender_email, payment_instructions, logo_path, default_tax_rate, estimate_valid_days, invoice_due_days, next_project_number, next_maintenance_number"
+      "company_name, company_address, company_phone, company_email, sender_email, payment_instructions, logo_path, default_tax_rate, estimate_valid_days, invoice_due_days, next_project_number, next_maintenance_number, estimate_allowance_text, estimate_payment_terms_text, estimate_approval_text, invoice_message"
     )
     .eq("id", true)
     .single();

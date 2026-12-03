@@ -28,6 +28,7 @@ export default async function EditClientPage({
   const removes = listJoin([
     usage.properties && plural(usage.properties, "property", "properties"),
     usage.jobs && plural(usage.jobs, "project"),
+    usage.estimates && plural(usage.estimates, "estimate"),
     usage.notes && plural(usage.notes, "note"),
     usage.agreements && plural(usage.agreements, "agreement"),
   ]);
@@ -61,6 +62,11 @@ export default async function EditClientPage({
         {usage.invoices > 0 ? (
           <p className="text-sm text-gray-600">
             {client.name} has {plural(usage.invoices, "invoice")}, so they can&apos;t be deleted.
+            Set their status to Past Client instead.
+          </p>
+        ) : usage.estimatePayments > 0 ? (
+          <p className="text-sm text-gray-600">
+            {client.name} has an estimate with a deposit recorded, so they can&apos;t be deleted.
             Set their status to Past Client instead.
           </p>
         ) : (

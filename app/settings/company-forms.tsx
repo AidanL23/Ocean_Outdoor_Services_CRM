@@ -7,10 +7,12 @@ import { ConfirmButton } from "@/components/ui/confirm-button";
 import { CompanyLogo } from "@/components/company-logo";
 import { keepOnError, type Kept } from "@/lib/form-state";
 import type { CompanySettings } from "@/lib/settings";
+import { PlaceholderHelp } from "@/components/placeholder-help";
 import {
   removeLogo,
   saveCompanyProfile,
   saveDocumentSettings,
+  saveWordingSettings,
   uploadLogo,
   type SettingsFormState,
 } from "./actions";
@@ -125,6 +127,27 @@ export function LogoForm({ logoPath }: { logoPath: string | null }) {
         <SaveRow state={state} label={logoPath ? "Replace logo" : "Upload logo"} />
       </form>
     </div>
+  );
+}
+
+export function WordingSettingsForm({ settings }: { settings: CompanySettings }) {
+  const [state, formAction] = useSettingsForm(saveWordingSettings);
+  const v = state.values;
+  const area = (name: keyof CompanySettings & string, label: string, rows: number) => (
+    <FieldGroup>
+      <Label htmlFor={name}>{label}</Label>
+      <Textarea id={name} name={name} rows={rows} defaultValue={v?.[name] ?? String(settings[name] ?? "")} />
+    </FieldGroup>
+  );
+  return (
+    <form action={formAction} className="max-w-2xl">
+      <PlaceholderHelp />
+      {area("estimate_allowance_text", "Estimate: allowance paragraph (shown only with an allowance)", 6)}
+      {area("estimate_payment_terms_text", "Estimate: payment terms", 5)}
+      {area("estimate_approval_text", "Estimate: approval and scheduling", 4)}
+      {area("invoice_message", "Invoice: message (shown at the bottom; leave blank for none)", 2)}
+      <SaveRow state={state} />
+    </form>
   );
 }
 

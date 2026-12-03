@@ -21,6 +21,7 @@ export default async function DashboardPage() {
       supabase
         .from("invoices")
         .select("id", { count: "exact", head: true })
+        .eq("document_type", "invoice")
         // Void and uncollectible invoices aren't counted.
         .eq("status", "unpaid" satisfies InvoiceStatus),
     ]);

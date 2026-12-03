@@ -11,6 +11,7 @@ export default async function InvoicesPage() {
   const { data: invoices, error } = await supabase
     .from("invoices")
     .select("id, number, invoice_date, status, clients(name)")
+    .eq("document_type", "invoice")
     .order("invoice_number", { ascending: false });
 
   if (error) throw new Error(error.message);

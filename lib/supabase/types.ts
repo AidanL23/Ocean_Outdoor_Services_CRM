@@ -226,6 +226,10 @@ export type Database = {
       }
       app_settings: {
         Row: {
+          estimate_allowance_text: string
+          estimate_approval_text: string
+          estimate_payment_terms_text: string
+          invoice_message: string
           company_name: string
           company_address: string
           company_phone: string
@@ -244,6 +248,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          estimate_allowance_text?: string
+          estimate_approval_text?: string
+          estimate_payment_terms_text?: string
+          invoice_message?: string
           company_name?: string
           company_address?: string
           company_phone?: string
@@ -262,6 +270,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          estimate_allowance_text?: string
+          estimate_approval_text?: string
+          estimate_payment_terms_text?: string
+          invoice_message?: string
           company_name?: string
           company_address?: string
           company_phone?: string
@@ -307,6 +319,38 @@ export type Database = {
           status?: string
         }
         Relationships: []
+      }
+      document_pdfs: {
+        Row: {
+          created_at: string
+          file_name: string
+          id: string
+          invoice_id: string
+          storage_path: string
+        }
+        Insert: {
+          created_at?: string
+          file_name: string
+          id?: string
+          invoice_id: string
+          storage_path: string
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          id?: string
+          invoice_id?: string
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_pdfs_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       extra_services: {
         Row: {
@@ -384,6 +428,17 @@ export type Database = {
       }
       invoices: {
         Row: {
+          allowance_amount: number | null
+          allowance_text: string | null
+          approval_text: string | null
+          deposit_amount: number | null
+          deposit_description: string | null
+          document_type: string
+          estimate_id: string | null
+          payment_method_text: string | null
+          payment_terms_text: string | null
+          summary: string | null
+          title: string | null
           client_id: string
           created_at: string
           due_date: string | null
@@ -399,6 +454,17 @@ export type Database = {
           tax_rate: number
         }
         Insert: {
+          allowance_amount?: number | null
+          allowance_text?: string | null
+          approval_text?: string | null
+          deposit_amount?: number | null
+          deposit_description?: string | null
+          document_type?: string
+          estimate_id?: string | null
+          payment_method_text?: string | null
+          payment_terms_text?: string | null
+          summary?: string | null
+          title?: string | null
           client_id: string
           created_at?: string
           due_date?: string | null
@@ -414,6 +480,17 @@ export type Database = {
           tax_rate?: number
         }
         Update: {
+          allowance_amount?: number | null
+          allowance_text?: string | null
+          approval_text?: string | null
+          deposit_amount?: number | null
+          deposit_description?: string | null
+          document_type?: string
+          estimate_id?: string | null
+          payment_method_text?: string | null
+          payment_terms_text?: string | null
+          summary?: string | null
+          title?: string | null
           client_id?: string
           created_at?: string
           due_date?: string | null
@@ -434,6 +511,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
           {
@@ -489,6 +573,47 @@ export type Database = {
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payments: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          invoice_id: string
+          is_deposit: boolean
+          method: string | null
+          note: string | null
+          payment_date: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          invoice_id: string
+          is_deposit?: boolean
+          method?: string | null
+          note?: string | null
+          payment_date: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          invoice_id?: string
+          is_deposit?: boolean
+          method?: string | null
+          note?: string | null
+          payment_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
         ]
@@ -681,6 +806,10 @@ export type Database = {
       }
     }
     Functions: {
+      create_invoice_from_estimate: {
+        Args: { p_due_date: string | null; p_estimate_id: string; p_invoice_date: string }
+        Returns: string
+      }
       delete_agreement: {
         Args: { p_agreement_id: string }
         Returns: string
@@ -688,6 +817,10 @@ export type Database = {
       delete_client: {
         Args: { p_client_id: string }
         Returns: undefined
+      }
+      delete_estimate: {
+        Args: { p_estimate_id: string }
+        Returns: string
       }
       delete_job: {
         Args: { p_job_id: string }

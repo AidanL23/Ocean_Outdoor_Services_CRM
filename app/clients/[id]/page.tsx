@@ -13,6 +13,7 @@ import { agreementPriceLabel } from "@/lib/agreements/format";
 import { formatDate } from "@/lib/agreements/schedule";
 import { invoiceNumberLabel } from "@/lib/invoices/format";
 import { projectNumberLabel } from "@/lib/jobs/number";
+import { SentDocuments } from "@/components/sent-documents";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export default async function ClientDetailPage({
     { data: lastContact, error: lastContactError },
     { data: agreements, error: agreementsError },
     thresholds,
+    { data: pdfs, error: pdfsError },
   ] = await Promise.all([
       supabase.from("clients").select("*").eq("id", id).single(),
       supabase
@@ -52,7 +54,7 @@ export default async function ClientDetailPage({
         .order("created_at", { ascending: false }),
       supabase
         .from("invoices")
-        .select("id, number, status, invoice_date")
+        .select("id, document_type, number, title, status, invoice_date")
         .eq("client_id", id)
         .order("invoice_number", { ascending: false }),
       supabase
@@ -68,11 +70,19 @@ export default async function ClientDetailPage({
         .eq("client_id", id)
         .order("start_date", { ascending: false }),
       getContactThresholds(),
+      supabase
+        .from("document_pdfs")
+        .select("id, file_name, created_at, invoices!inner(client_id)")
+        .eq("invoices.client_id", id)
+        .order("created_at", { ascending: false }),
     ]);
 
   if (!client) notFound();
   if (lastContactError) throw new Error(lastContactError.message);
   if (agreementsError) throw new Error(agreementsError.message);
+  if (pdfsError) throw new Error(pdfsError.message);
+  const estimates = (invoices ?? []).filter((d) => d.document_type === "estimate");
+  const realInvoices = (invoices ?? []).filter((d) => d.document_type === "invoice");
 
   return (
     <div>
@@ -201,10 +211,29 @@ export default async function ClientDetailPage({
         </Card>
 
         <Card>
+          <CardTitle>Estimates</CardTitle>
+          <ul className="space-y-2">
+            {estimates.length > 0 ? (
+              estimates.map((est) => (
+                <li key={est.id} className="flex items-center justify-between gap-2 text-sm">
+                  <Link href={`/estimates/${est.id}`} className="font-medium text-emerald-700 hover:underline">
+                    {invoiceNumberLabel(est.number)}
+                    {est.title && <span className="font-normal text-gray-600"> {est.title}</span>}
+                  </Link>
+                  <StatusBadge status={est.status} />
+                </li>
+              ))
+            ) : (
+              <li className="text-sm text-gray-500">No estimates yet. Make one from a project&apos;s page.</li>
+            )}
+          </ul>
+        </Card>
+
+        <Card>
           <CardTitle>Invoices</CardTitle>
           <ul className="space-y-2">
-            {invoices && invoices.length > 0 ? (
-              invoices.map((inv) => (
+            {realInvoices.length > 0 ? (
+              realInvoices.map((inv) => (
                 <li key={inv.id} className="flex items-center justify-between text-sm">
                   <Link
                     href={`/invoices/${inv.id}`}
@@ -219,6 +248,11 @@ export default async function ClientDetailPage({
               <li className="text-sm text-gray-500">No invoices yet.</li>
             )}
           </ul>
+        </Card>
+
+        <Card>
+          <CardTitle>Saved PDFs (as sent)</CardTitle>
+          <SentDocuments files={pdfs} />
         </Card>
 
         <Card>

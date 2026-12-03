@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase/server";
+import { removeStoredPdfs, storedPdfPaths } from "@/lib/documents/cleanup";
 import { DEFAULT_CLIENT_STATUS, parseClientStatus } from "@/lib/clients/status";
 import { parseContactDateTime } from "@/lib/contact/last-contact";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
@@ -49,12 +50,15 @@ export async function updateClient(clientId: string, formData: FormData) {
 }
 
 /**
- * Deletes a client with their properties, jobs, notes and agreements, in one
- * transaction. Refused if they have any invoice (set them to Past Client instead).
+ * Deletes a client with their properties, jobs, estimates, notes and agreements, in one
+ * transaction. Refused if they have any invoice, or an estimate with a payment (set them
+ * to Past Client instead).
  */
 export async function deleteClient(clientId: string) {
+  const pdfs = await storedPdfPaths({ clientId });
   const { error } = await supabase.rpc("delete_client", { p_client_id: clientId });
   if (error) throw new Error(error.message);
+  await removeStoredPdfs(pdfs);
 
   revalidatePath("/");
   revalidatePath("/clients");

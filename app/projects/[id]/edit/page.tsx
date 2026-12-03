@@ -17,15 +17,27 @@ export default async function EditJobPage({
 }) {
   const { id } = await params;
 
-  const [{ data: job }, { data: properties }, { data: invoices, error: invoicesError }] =
+  const [{ data: job }, { data: properties }, { data: invoices, error: invoicesError }, estimatePayments] =
     await Promise.all([
       supabase.from("jobs").select("*").eq("id", id).single(),
       supabase.from("properties").select("id, address").order("address"),
-      supabase.from("invoices").select("number").eq("job_id", id).order("invoice_number"),
+      supabase
+        .from("invoices")
+        .select("number")
+        .eq("job_id", id)
+        .eq("document_type", "invoice")
+        .order("invoice_number"),
+      // A deposit on one of its estimates also blocks the delete (migration 008 delete_job).
+      supabase
+        .from("payments")
+        .select("id, invoices!inner(job_id)", { count: "exact", head: true })
+        .eq("invoices.job_id", id),
     ]);
 
   if (!job) notFound();
   if (invoicesError) throw new Error(invoicesError.message);
+  if (estimatePayments.error) throw new Error(estimatePayments.error.message);
+  const hasDeposit = (estimatePayments.count ?? 0) > 0;
 
   const invoiceNumbers = invoices.map((i) => invoiceNumberLabel(i.number)).join(", ");
 
@@ -74,14 +86,20 @@ export default async function EditJobPage({
 
       <Card className="mt-6">
         <CardTitle>Delete Project</CardTitle>
-        {invoices.length > 0 ? (
+        {invoices.length > 0 || hasDeposit ? (
           <div className="space-y-3">
             <p className="text-sm text-gray-600">
-              Invoice {invoiceNumbers} {invoices.length === 1 ? "uses" : "use"} this project, so it
-              can&apos;t be deleted.{" "}
+              {invoices.length > 0 ? (
+                <>
+                  Invoice {invoiceNumbers} {invoices.length === 1 ? "uses" : "use"} this project, so it
+                  can&apos;t be deleted.
+                </>
+              ) : (
+                <>An estimate for this project has a deposit recorded, so it can&apos;t be deleted.</>
+              )}{" "}
               {job.status === ARCHIVED_JOB_STATUS
                 ? "It's archived, so it's already hidden from the projects list."
-                : "Archive it instead: it's hidden from the projects list but stays on the client page and the invoice."}
+                : "Archive it instead: it's hidden from the projects list but stays on the client page and its documents."}
             </p>
             {job.status !== ARCHIVED_JOB_STATUS && (
               <form action={archiveJob.bind(null, job.id)}>
@@ -95,7 +113,7 @@ export default async function EditJobPage({
           <ConfirmButton
             action={deleteJob.bind(null, job.id)}
             label="Delete project"
-            question={`Delete ${job.title}? Its notes stay on the client. This can't be undone.`}
+            question={`Delete ${job.title}? Its estimates are deleted too; its notes stay on the client. This can't be undone.`}
             confirmLabel="Delete project"
           />
         )}

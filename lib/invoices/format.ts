@@ -1,13 +1,6 @@
 // Formatting helpers for the invoice document. Kept free of server-only imports
 // so they can be unit tested (see lib/invoices/format.test.ts).
 
-export function formatPlain(value: number) {
-  return value.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
 export function formatLongDate(dateStr: string | null) {
   if (!dateStr) return "";
   return new Date(`${dateStr}T00:00:00`).toLocaleDateString("en-US", {

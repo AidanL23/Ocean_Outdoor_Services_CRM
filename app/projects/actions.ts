@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase/server";
+import { removeStoredPdfs, storedPdfPaths } from "@/lib/documents/cleanup";
 import {
   ARCHIVED_JOB_STATUS,
   DEFAULT_JOB_STATUS,
@@ -86,12 +87,14 @@ async function setArchived(jobId: string, status: typeof ARCHIVED_JOB_STATUS | t
 }
 
 /**
- * Deletes a job; its notes stay on the client. Refused if an invoice uses it
- * (archive it instead). Opens the client afterwards.
+ * Deletes a job with its estimates; its notes stay on the client. Refused if an invoice
+ * uses it, or an estimate has a payment (archive it instead). Opens the client afterwards.
  */
 export async function deleteJob(jobId: string) {
+  const pdfs = await storedPdfPaths({ jobId });
   const { data: clientId, error } = await supabase.rpc("delete_job", { p_job_id: jobId });
   if (error) throw new Error(error.message);
+  await removeStoredPdfs(pdfs);
 
   revalidatePath("/");
   revalidatePath("/projects");

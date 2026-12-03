@@ -10,6 +10,10 @@ import { archiveJob, unarchiveJob } from "@/app/projects/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ARCHIVED_JOB_STATUS } from "@/lib/jobs/status";
 import { projectNumberLabel } from "@/lib/jobs/number";
+import { invoiceNumberLabel } from "@/lib/invoices/format";
+import { documentLabel, documentPath } from "@/lib/documents/paths";
+import { createEstimate } from "@/app/documents/actions";
+import { SentDocuments } from "@/components/sent-documents";
 
 export default async function JobDetailPage({
   params,
@@ -26,12 +30,28 @@ export default async function JobDetailPage({
 
   if (!job) notFound();
 
-  const { data: notes } = await supabase
-    .from("activity_logs")
-    .select(ACTIVITY_NOTE_COLUMNS)
-    .eq("job_id", id)
-    .order("contact_date", { ascending: false })
-    .order("created_at", { ascending: false });
+  const [{ data: notes }, { data: documents, error: documentsError }, { data: pdfs, error: pdfsError }] =
+    await Promise.all([
+      supabase
+        .from("activity_logs")
+        .select(ACTIVITY_NOTE_COLUMNS)
+        .eq("job_id", id)
+        .order("contact_date", { ascending: false })
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("invoices")
+        .select("id, document_type, number, status, invoice_date")
+        .eq("job_id", id)
+        .order("document_type")
+        .order("invoice_number"),
+      supabase
+        .from("document_pdfs")
+        .select("id, file_name, created_at, invoices!inner(job_id)")
+        .eq("invoices.job_id", id)
+        .order("created_at", { ascending: false }),
+    ]);
+  if (documentsError) throw new Error(documentsError.message);
+  if (pdfsError) throw new Error(pdfsError.message);
 
   return (
     <div>
@@ -52,11 +72,16 @@ export default async function JobDetailPage({
         </div>
         <div className="flex gap-2">
           {job.clients && (
+            <form action={createEstimate.bind(null, job.id)}>
+              <SubmitButton pendingLabel="Creating…">New Estimate</SubmitButton>
+            </form>
+          )}
+          {job.clients && (
             <LinkButton
               href={`/invoices/new?client_id=${job.clients.id}&job_id=${job.id}`}
-              variant="primary"
+              variant="secondary"
             >
-              Generate Invoice
+              New Invoice
             </LinkButton>
           )}
           <LinkButton href={`/projects/${job.id}/edit`} variant="secondary">
@@ -78,6 +103,29 @@ export default async function JobDetailPage({
           <p className="text-sm text-gray-700">
             {job.scope_of_work || "No scope of work recorded."}
           </p>
+        </Card>
+
+        <Card>
+          <CardTitle>Estimates and Invoices</CardTitle>
+          <ul className="space-y-2">
+            {documents.length > 0 ? (
+              documents.map((d) => (
+                <li key={d.id} className="flex items-center justify-between text-sm">
+                  <Link href={documentPath(d.document_type, d.id)} className="font-medium text-emerald-700 hover:underline">
+                    {documentLabel(d.document_type)} {invoiceNumberLabel(d.number)}
+                  </Link>
+                  <StatusBadge status={d.status} />
+                </li>
+              ))
+            ) : (
+              <li className="text-sm text-gray-500">None yet.</li>
+            )}
+          </ul>
+        </Card>
+
+        <Card>
+          <CardTitle>Saved PDFs (as sent)</CardTitle>
+          <SentDocuments files={pdfs} />
         </Card>
 
         <Card>
