@@ -46,6 +46,12 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # The Save sent copy test prints a real PDF with the runner's Chrome. Ubuntu 24.04
+      # blocks the user namespaces Chrome's sandbox needs; allow them on this runner
+      # rather than turning the sandbox off in the app (lib/documents/pdf.ts).
+      - name: Allow Chrome's sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       # Runs against the TEST Supabase project only (docs/test-plan.md section 3).
       # The safety guard in tests/integration/guard.ts refuses any other project,
       # and fails loudly if these secrets are missing.
