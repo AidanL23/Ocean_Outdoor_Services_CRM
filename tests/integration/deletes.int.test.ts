@@ -1,7 +1,7 @@
 // Phase 4 delete and archive rules (docs/test-plan.md section 6). Needs migration 005.
 import { describe, expect, it } from "vitest";
 import { deleteClient, deleteProperty, updateProperty } from "@/app/clients/actions";
-import { archiveJob, deleteJob, unarchiveJob, updateJob } from "@/app/projects/actions";
+import { archiveJob, createJob, deleteJob, unarchiveJob, updateJob } from "@/app/projects/actions";
 import { deleteAgreement } from "@/app/agreements/actions";
 import { supabase } from "@/lib/supabase/server";
 import { expectRedirect, setupTestData } from "./helpers";
@@ -179,6 +179,39 @@ describe("jobs", () => {
       "Invalid project status"
     );
     expect(await findRow("jobs", jobId)).toMatchObject({ title: "Test job", status: "estimate" });
+  });
+});
+
+describe("a project's property", () => {
+  const fields = (clientId: string, propertyId: string) =>
+    form({ title: "With property", client_id: clientId, property_id: propertyId, status: "estimate" });
+  const jobsOf = async (clientId: string) =>
+    (await supabase.from("jobs").select("property_id").eq("client_id", clientId)).data;
+
+  it("accepts the client's own property, on create and update", async () => {
+    const clientId = await makeClient(t.name("Own property"));
+    const propertyId = await makeProperty(clientId);
+
+    await expectRedirect(createJob(fields(clientId, propertyId)));
+    expect(await jobsOf(clientId)).toEqual([{ property_id: propertyId }]);
+
+    const jobId = await makeJob(clientId);
+    await expectRedirect(updateJob(jobId, fields(clientId, propertyId)));
+    expect(await findRow("jobs", jobId)).toMatchObject({ property_id: propertyId });
+  });
+
+  it("refuses another client's property, on create and update", async () => {
+    const clientId = await makeClient(t.name("Property mine"));
+    const otherProperty = await makeProperty(await makeClient(t.name("Property theirs")));
+
+    await expect(createJob(fields(clientId, otherProperty))).rejects.toThrow("Choose one of this client's properties.");
+    expect(await jobsOf(clientId)).toEqual([]);
+
+    const jobId = await makeJob(clientId);
+    await expect(updateJob(jobId, fields(clientId, otherProperty))).rejects.toThrow(
+      "Choose one of this client's properties."
+    );
+    expect(await findRow("jobs", jobId)).toMatchObject({ title: "Test job", property_id: null });
   });
 });
 

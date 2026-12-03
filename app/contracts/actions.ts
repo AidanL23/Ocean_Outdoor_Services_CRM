@@ -12,6 +12,7 @@ import { contractStatusChangeError, DRAFT_CONTRACT_STATUS } from "@/lib/contract
 import { loadContract } from "@/lib/contracts/load";
 import { htmlToPdf } from "@/lib/documents/pdf";
 import { DOCUMENTS_BUCKET } from "@/lib/documents/storage";
+import { removeStoredPdfs } from "@/lib/documents/cleanup";
 
 export type ContractFormState = { error: string | null; saved?: boolean };
 
@@ -200,8 +201,7 @@ export async function deleteContract(id: string) {
   // Accepted since the check above: it stays, and so do its files.
   if (deleted.length === 0) throw new Error("This contract was just accepted, so it can't be deleted. Reload the page.");
 
-  // Best effort: a leftover file is harmless (nothing links to it any more).
-  if (files.length > 0) await supabase.storage.from(DOCUMENTS_BUCKET).remove(files.map((f) => f.storage_path));
+  await removeStoredPdfs(files.map((f) => f.storage_path));
 
   revalidateContract(contract);
   redirect(`/agreements/${contract.agreement_id}`);

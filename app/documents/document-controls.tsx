@@ -4,20 +4,13 @@ import { useActionState, useState } from "react";
 import { finaliseInvoice } from "@/app/invoices/actions";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/field";
+import { ErrorText } from "@/components/ui/error-text";
 import { keepOnError, type Kept } from "@/lib/form-state";
 import { ESTIMATE_STATUSES } from "@/lib/invoices/status";
 import { addPayment, changeEstimateStatus, saveSentCopy, type DocumentFormState } from "./actions";
 
 type KeptState = Kept<DocumentFormState>;
 const initial: KeptState = { error: null };
-
-function ErrorText({ error }: { error: string | null }) {
-  return error ? (
-    <p aria-live="polite" className="text-sm text-red-700">
-      {error}
-    </p>
-  ) : null;
-}
 
 /** Buttons to move an estimate to any other status. */
 export function EstimateStatusControls({ estimateId, status }: { estimateId: string; status: string }) {

@@ -12,20 +12,13 @@ import {
 } from "@/app/invoices/actions";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Td, Tr } from "@/components/ui/table";
+import { ErrorText } from "@/components/ui/error-text";
 import { keepOnError, type Kept } from "@/lib/form-state";
 
 type KeptState = Kept<InvoiceFormState>;
 
 const initial: KeptState = { error: null };
 const small = "px-2 py-1 text-xs";
-
-function ErrorText({ error }: { error: string | null }) {
-  return error ? (
-    <p aria-live="polite" className="text-sm text-red-700">
-      {error}
-    </p>
-  ) : null;
-}
 
 type Reasoned = "void" | "uncollectible";
 const REASONED: Record<Reasoned, { label: string; question: string; confirm: string }> = {

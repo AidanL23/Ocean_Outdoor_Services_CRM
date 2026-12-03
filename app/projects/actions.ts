@@ -11,6 +11,16 @@ import {
   parseJobStatus,
 } from "@/lib/jobs/status";
 
+/** Throws unless the property is one of the client's (or none is chosen). */
+async function checkProperty(propertyId: string | null, clientId: string | null) {
+  if (!propertyId) return;
+  const { data, error } = clientId
+    ? await supabase.from("properties").select("id").eq("id", propertyId).eq("client_id", clientId).maybeSingle()
+    : { data: null, error: null };
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Choose one of this client's properties.");
+}
+
 export async function createJob(formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   const clientId = String(formData.get("client_id") ?? "");
@@ -20,6 +30,7 @@ export async function createJob(formData: FormData) {
 
   if (!title) throw new Error("Title is required");
   if (!clientId) throw new Error("Client is required");
+  await checkProperty(propertyId, clientId);
 
   const { data, error } = await supabase
     .from("jobs")
@@ -47,6 +58,10 @@ export async function updateJob(jobId: string, formData: FormData) {
   const scopeOfWork = String(formData.get("scope_of_work") ?? "").trim() || null;
 
   if (!title) throw new Error("Title is required");
+
+  const { data: job, error: jobError } = await supabase.from("jobs").select("client_id").eq("id", jobId).single();
+  if (jobError) throw new Error(jobError.message);
+  await checkProperty(propertyId, job.client_id);
 
   const { data, error } = await supabase
     .from("jobs")

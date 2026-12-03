@@ -17,10 +17,9 @@ export default async function EditJobPage({
 }) {
   const { id } = await params;
 
-  const [{ data: job }, { data: properties }, { data: invoices, error: invoicesError }, estimatePayments] =
+  const [{ data: job }, { data: invoices, error: invoicesError }, estimatePayments] =
     await Promise.all([
       supabase.from("jobs").select("*").eq("id", id).single(),
-      supabase.from("properties").select("id, address").order("address"),
       supabase
         .from("invoices")
         .select("number")
@@ -39,6 +38,20 @@ export default async function EditJobPage({
   if (estimatePayments.error) throw new Error(estimatePayments.error.message);
   const hasDeposit = (estimatePayments.count ?? 0) > 0;
 
+  // Only the project's client's properties; a project with no client has none to offer.
+  const { data: properties, error: propertiesError } = job.client_id
+    ? await supabase.from("properties").select("id, address").eq("client_id", job.client_id).order("address")
+    : { data: [], error: null };
+  if (propertiesError) throw new Error(propertiesError.message);
+
+  // A linked property that isn't the client's isn't in the list, so saving would remove it: say so.
+  let otherProperty: string | null = null;
+  if (job.property_id && !properties.some((p) => p.id === job.property_id)) {
+    const { data, error } = await supabase.from("properties").select("address").eq("id", job.property_id).single();
+    if (error) throw new Error(error.message);
+    otherProperty = data.address;
+  }
+
   const invoiceNumbers = invoices.map((i) => invoiceNumberLabel(i.number)).join(", ");
 
   return (
@@ -54,12 +67,18 @@ export default async function EditJobPage({
             <Label htmlFor="property_id">Property</Label>
             <Select id="property_id" name="property_id" defaultValue={job.property_id ?? ""}>
               <option value="">No property / not sure yet</option>
-              {properties?.map((p) => (
+              {properties.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.address}
                 </option>
               ))}
             </Select>
+            {otherProperty && (
+              <p className="mt-1 text-sm text-amber-700">
+                This project is linked to {otherProperty}, which isn&apos;t one of its client&apos;s properties. Saving
+                removes that link unless you choose one above.
+              </p>
+            )}
           </FieldGroup>
           <FieldGroup>
             <Label htmlFor="status">Status</Label>
