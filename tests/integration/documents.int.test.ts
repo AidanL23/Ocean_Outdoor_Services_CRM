@@ -68,9 +68,9 @@ describe("estimates", () => {
     const p = await projectNumber(jobId);
     const estimateId = await newEstimate(jobId);
     const invoiceUrl = await expectRedirect(
-      createInvoice(noPrev, form({ client_id: clientId, job_id: jobId, invoice_date: "2026-12-02", tax_rate: "0" }))
+      createInvoice(noPrev, form({ client_id: clientId, job_id: jobId }))
     );
-    const invoiceId = invoiceUrl.split("/").pop()!;
+    const invoiceId = invoiceUrl.split("/")[2];
 
     expect(await findRow("invoices", estimateId)).toMatchObject({ number: `P${p}` });
     expect(await findRow("invoices", invoiceId)).toMatchObject({ number: `P${p}`, document_type: "invoice" });

@@ -1,4 +1,4 @@
-// Parsing the invoice forms: header edit, line items and status changes.
+// Parsing the invoice forms: a new invoice, line items and status changes.
 // Pure, unit tested in input.test.ts.
 
 import { isYmd } from "@/lib/agreements/schedule";
@@ -24,53 +24,16 @@ export function parseTaxRate(value: string): number | null {
 
 export const TAX_RATE_ERROR = "Enter the tax rate as a fraction from 0 to 1, e.g. 0.07 for 7%.";
 
-/** What can still change on an invoice: dates, tax rate and message (not its client or project). */
-export type InvoiceDetails = {
-  invoice_date: string;
-  due_date: string | null;
-  tax_rate: number;
-  message: string | null;
-};
+/**
+ * A new invoice: its client and, optionally, one of the client's projects (job). Its dates,
+ * tax rate and message start from settings and are changed on its edit page.
+ */
+export type NewInvoice = { client_id: string; job_id: string | null };
 
-export function parseInvoiceDetailsForm(form: FormLike): Parsed<InvoiceDetails> {
-  const invoiceDate = field(form, "invoice_date");
-  if (!isYmd(invoiceDate)) return { ok: false, error: "Enter the invoice date." };
-
-  const dueDate = field(form, "due_date") || null;
-  if (dueDate !== null && !isYmd(dueDate)) return { ok: false, error: "Enter a valid due date." };
-  if (dueDate !== null && dueDate < invoiceDate) {
-    return { ok: false, error: "The due date can't be before the invoice date." };
-  }
-
-  // Fixes gap G2 (docs/test-plan.md): a blank rate is rejected, not saved as 0%.
-  const taxRate = parseTaxRate(field(form, "tax_rate"));
-  if (taxRate === null) return { ok: false, error: TAX_RATE_ERROR };
-
-  return {
-    ok: true,
-    value: {
-      invoice_date: invoiceDate,
-      due_date: dueDate,
-      tax_rate: taxRate,
-      message: field(form, "message") || null,
-    },
-  };
-}
-
-export type InvoiceHeader = InvoiceDetails & {
-  client_id: string;
-  job_id: string | null;
-};
-
-/** A new invoice: client, project (job), dates, tax rate (as a fraction, 0.07 = 7%) and message. */
-export function parseInvoiceHeaderForm(form: FormLike): Parsed<InvoiceHeader> {
+export function parseNewInvoiceForm(form: FormLike): Parsed<NewInvoice> {
   const clientId = field(form, "client_id");
   if (!clientId) return { ok: false, error: "Choose a client." };
-
-  const details = parseInvoiceDetailsForm(form);
-  if (!details.ok) return details;
-
-  return { ok: true, value: { client_id: clientId, job_id: field(form, "job_id") || null, ...details.value } };
+  return { ok: true, value: { client_id: clientId, job_id: field(form, "job_id") || null } };
 }
 
 export type LineItem = {

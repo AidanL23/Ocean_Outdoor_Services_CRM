@@ -1,13 +1,17 @@
 import { notFound, redirect } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { Card } from "@/components/ui/card";
+import { getCompanySettings } from "@/lib/settings";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Table, Thead, Th } from "@/components/ui/table";
+import { lineComputations, formatCurrency } from "@/lib/invoices/calc";
 import { isInvoiceLocked, type DocumentType } from "@/lib/invoices/status";
 import { invoiceNumberLabel } from "@/lib/invoices/format";
 import { projectNumberLabel } from "@/lib/jobs/number";
 import { documentLabel, documentPath } from "@/lib/documents/paths";
+import { AddLineItemForm, LineItemRow } from "@/app/invoices/[id]/invoice-controls";
 import { DocumentDetailsForm } from "./details-form";
 
-/** The edit page of an estimate or invoice. A void invoice can't be edited. */
+/** The edit page of an estimate or invoice: its details and wording, and its lines. A void invoice can't be edited. */
 export async function DocumentEdit({ id, type }: { id: string; type: DocumentType }) {
   const { data: doc, error } = await supabase
     .from("invoices")
@@ -19,6 +23,13 @@ export async function DocumentEdit({ id, type }: { id: string; type: DocumentTyp
   if (doc.document_type !== type) redirect(`${documentPath(doc.document_type, id)}/edit`);
   if (isInvoiceLocked(doc.status)) redirect(documentPath(type, id));
 
+  const [{ data: items, error: linesError }, settings] = await Promise.all([
+    supabase.from("invoice_line_items").select("*").eq("invoice_id", id).order("sort_order").order("created_at"),
+    getCompanySettings(),
+  ]);
+  if (linesError) throw new Error(linesError.message);
+  const estimate = type === "estimate";
+
   const num = (n: number | null) => (n === null ? null : Number(n));
 
   return (
@@ -26,7 +37,7 @@ export async function DocumentEdit({ id, type }: { id: string; type: DocumentTyp
       <h1 className="mb-6 text-xl font-semibold text-gray-900">
         Edit {documentLabel(type)} {invoiceNumberLabel(doc.number)}
       </h1>
-      <Card>
+      <Card className="mb-6">
         <DocumentDetailsForm
           doc={{
             ...doc,
@@ -40,7 +51,69 @@ export async function DocumentEdit({ id, type }: { id: string; type: DocumentTyp
             doc.jobs ? `${projectNumberLabel(doc.jobs.project_number)} ${doc.jobs.title}` : "None (maintenance invoice)"
           }
           cancelHref={documentPath(type, id)}
+          dueDays={estimate ? settings.estimate_valid_days : settings.invoice_due_days}
         />
+      </Card>
+
+      <Card>
+        <CardTitle>Lines</CardTitle>
+        {items.length > 0 ? (
+          <Table>
+            <Thead>
+              <Th>Date</Th>
+              <Th>Description</Th>
+              <Th>Action</Th>
+              <Th>Qty</Th>
+              <Th>Unit Price</Th>
+              <Th>Pretax/Gross</Th>
+              <Th>Discount</Th>
+              <Th>Total</Th>
+              <Th />
+            </Thead>
+            <tbody>
+              {items.map((item) => {
+                const calc = lineComputations({
+                  qty: Number(item.qty),
+                  unit_price: Number(item.unit_price),
+                  discount_pct: Number(item.discount_pct),
+                });
+                return (
+                  <LineItemRow
+                    key={item.id}
+                    invoiceId={id}
+                    itemId={item.id}
+                    locked={false}
+                    item={{
+                      line_date: item.line_date,
+                      description: item.description,
+                      action: item.action,
+                      qty: Number(item.qty),
+                      unit_price: Number(item.unit_price),
+                      discount_pct: Number(item.discount_pct),
+                    }}
+                    cells={[
+                      item.line_date ?? "—",
+                      item.description,
+                      item.action ?? "—",
+                      String(item.qty),
+                      formatCurrency(Number(item.unit_price)),
+                      formatCurrency(calc.pretaxGross),
+                      `${item.discount_pct}%`,
+                      formatCurrency(calc.total),
+                    ]}
+                  />
+                );
+              })}
+            </tbody>
+          </Table>
+        ) : (
+          <p className="mb-4 text-sm text-gray-500">No lines yet.</p>
+        )}
+        <AddLineItemForm invoiceId={id} defaultAction={estimate ? "" : undefined} />
+        <p className="mt-2 text-xs text-gray-500">
+          Lines save as you add or change them. The PDF shows each line&apos;s description and total
+          {estimate ? "" : " (and its date, if set)"}. For a lump sum, enter quantity 1 and the amount as the unit price.
+        </p>
       </Card>
     </div>
   );

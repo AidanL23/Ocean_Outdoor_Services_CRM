@@ -42,7 +42,7 @@ These are the first things tests should pin down, and some are likely bugs.
 | # | Where | Observation | Suggested test or fix |
 |---|---|---|---|
 | G1 | `lib/invoices/calc.ts` | No rounding to cents. Tax and discounts are floating-point and unrounded. The document shows each line rounded, so displayed lines can add up to a different total than shown. | **Fixed in Phase 6a:** estimates and invoices use `documentTotals` (`lib/documents/totals.ts`), which rounds each line to cents before adding them up, then rounds tax and totals to cents, so the lines shown add up to the total shown. Unit tests. |
-| G2 | `app/invoices/actions.ts` `createInvoice` | `Number("")` is 0, so a blank tax-rate field silently means 0% tax. A non-number gives NaN. | **Fixed in Phase 5:** creating and editing an invoice reject a blank, non-numeric or out-of-range tax rate (`parseInvoiceDetailsForm`); the New Invoice form starts at the default tax rate from settings. Unit and integration tests. |
+| G2 | `app/invoices/actions.ts` `createInvoice` | `Number("")` is 0, so a blank tax-rate field silently means 0% tax. A non-number gives NaN. | **Fixed in Phase 5:** creating and editing an invoice reject a blank, non-numeric or out-of-range tax rate (now `parseDocumentDetailsForm`); since Phase 6b a new invoice takes the default tax rate from settings and the rate is edited on its edit page. Unit and integration tests. |
 | G3 | `addLineItem` | `qty`, `unit_price`, `discount_pct` are not validated. NaN, negatives and discounts over 100 are accepted. | **Fixed in Phase 4:** `parseLineItemForm` (qty above 0, price 0 or more with at most 2 decimals, discount 0–100). Unit and integration tests. |
 | G4 | `updateInvoiceStatus` | Accepts any string. `invoices.status` has no CHECK constraint. Phase 4 adds `void`. | **Fixed in Phase 4:** replaced by `changeInvoiceStatus` with the rules in `lib/invoices/status.ts`; migration 005 adds the CHECK. |
 | G5 | `deleteLineItem` | Does not check the line belongs to the invoice passed in. | **Fixed in Phase 4:** delete and edit match on both ids. Integration test. |
@@ -174,6 +174,11 @@ Run server actions and queries against the test project.
 - Deleting a contract removes its saved-PDF rows and opens the agreement; an accepted contract can't be deleted, and neither can an agreement with one (`deleteAgreement`). Contracts made at the same moment get different versions. The client delete confirmation counts the client's contracts (`clientUsage`). A saved PDF must belong to exactly one estimate, invoice or contract (migration 009 CHECK).
 - Built in `tests/integration/contracts.int.test.ts`. The contract itself (pricing lines, timeline, calendar, wording, HTML, the 702 Orange St numbers and calendar) is unit tested in `lib/contracts/*.test.ts`.
 
+**Phase 6b run 2 (same page pattern for every document)**
+- New Invoice takes only the client and project: the invoice starts with today's date, the due date, tax rate and message from settings, and opens its edit page; a project of another client and a missing client are refused (`tests/integration/edits.int.test.ts`, `parseNewInvoiceForm` unit tests).
+- On the edit page the due (good-until) date moves with the document date while it is still the settings' number of days after it, and stays once set by hand (`lib/documents/due-date.test.ts`).
+- The view and edit page layouts (button order, the Lines card on the edit page, the agreement's Delete card) are checked by hand (section 8).
+
 ## 7. End-to-end tests (stage 4, last)
 
 Playwright against `next dev` or a build pointed at the test project. Start each flow from a clean database. Keep to five flows:
@@ -192,6 +197,7 @@ Plus a **smoke test:** every route returns 200 with an empty database (the `/cli
 - Colour contrast of the Last Contact cells.
 - Anything involving the client's real Supabase project.
 - Estimate and invoice PDFs (Phase 6a): they match Robbie's V4 examples (the 1061 estimate on one page), the logo fits the blue band, a long document breaks across pages cleanly, the downloaded file name follows his style, and the Download PDF, Save sent copy and Saved PDFs links work on the estimate, invoice, client and project pages.
+- Page pattern (Phase 6b run 2): estimate, invoice and contract pages have the back link and one button row (Edit, Download PDF, Save sent copy, Mark as …, then Create invoice on an estimate); lines are added and changed on the edit page; the agreement page's Delete card says why when deleting isn't allowed.
 - Contract PDFs (Phase 6b): the 702 Orange St contract matches Robbie's (logo on pages 1 and 2, the footer with page number and terms on every page, the calendar page with the 18 visit dates highlighted), an agreement spanning two years gets two calendar pages, and the buttons on the contract, agreement and client pages work.
 
 ## 9. Build order and exit criteria

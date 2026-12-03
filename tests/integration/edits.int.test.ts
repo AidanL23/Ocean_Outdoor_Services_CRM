@@ -10,6 +10,9 @@ import {
 } from "@/app/invoices/actions";
 import { updateDocument } from "@/app/documents/actions";
 import { supabase } from "@/lib/supabase/server";
+import { addDays } from "@/lib/agreements/schedule";
+import { calendarDate } from "@/lib/contact/last-contact";
+import { APP_TIME_ZONE } from "@/lib/time-zone";
 import { expectRedirect, setupTestData } from "./helpers";
 import {
   findRow,
@@ -193,15 +196,13 @@ describe("invoice header", () => {
 });
 
 describe("createInvoice", () => {
-  const base = { invoice_date: "2026-11-30", tax_rate: "0.07" };
-
   it("links one of the client's projects, and refuses another client's project", async () => {
     const clientId = await makeClient(t.name("Create invoice"));
     const otherId = await makeClient(t.name("Create invoice other"));
     const jobId = await makeJob(clientId);
     const otherJobId = await makeJob(otherId);
 
-    const refused = await createInvoice(noPrev, form({ ...base, client_id: clientId, job_id: otherJobId }));
+    const refused = await createInvoice(noPrev, form({ client_id: clientId, job_id: otherJobId }));
     expect(refused.error).toMatch(/belongs to another client/);
     const { count } = await supabase
       .from("invoices")
@@ -209,22 +210,31 @@ describe("createInvoice", () => {
       .eq("client_id", clientId);
     expect(count).toBe(0);
 
-    const url = await expectRedirect(createInvoice(noPrev, form({ ...base, client_id: clientId, job_id: jobId })));
+    const url = await expectRedirect(createInvoice(noPrev, form({ client_id: clientId, job_id: jobId })));
+    expect(url).toMatch(/^\/invoices\/[^/]+\/edit$/);
     const invoiceId = url.split("/")[2];
-    expect(await findRow("invoices", invoiceId)).toMatchObject({ client_id: clientId, job_id: jobId, tax_rate: 0.07 });
+    expect(await findRow("invoices", invoiceId)).toMatchObject({ client_id: clientId, job_id: jobId });
   });
 
-  it("rejects a blank or invalid tax rate instead of saving 0% (gap G2)", async () => {
-    const clientId = await makeClient(t.name("Create invoice tax"));
-    for (const tax_rate of ["", "abc", "7"]) {
-      const result = await createInvoice(noPrev, form({ ...base, client_id: clientId, tax_rate }));
-      expect(result.error).toMatch(/tax rate/);
-    }
-    const { count } = await supabase
-      .from("invoices")
-      .select("id", { count: "exact", head: true })
-      .eq("client_id", clientId);
-    expect(count).toBe(0);
+  it("starts the dates, tax rate and message from settings, and opens the edit page", async () => {
+    const clientId = await makeClient(t.name("Create invoice defaults"));
+    const { data: settings } = await supabase.from("app_settings").select("*").single();
+    const url = await expectRedirect(createInvoice(noPrev, form({ client_id: clientId })));
+    const row = (await findRow("invoices", url.split("/")[2]))!;
+
+    const today = calendarDate(new Date(), APP_TIME_ZONE);
+    expect(row).toMatchObject({
+      job_id: null,
+      document_type: "invoice",
+      invoice_date: today,
+      due_date: addDays(today, settings!.invoice_due_days),
+      tax_rate: settings!.default_tax_rate,
+      message: settings!.invoice_message || null,
+    });
+  });
+
+  it("needs a client", async () => {
+    expect((await createInvoice(noPrev, form({ client_id: "" }))).error).toMatch(/client/);
   });
 });
 

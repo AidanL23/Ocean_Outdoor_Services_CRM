@@ -175,7 +175,6 @@ export async function saveDocumentSettings(
   if (error) return { error: error.message, saved: false };
 
   revalidatePath("/settings");
-  revalidatePath("/invoices/new");
   return { error: null, saved: true };
 }
 
@@ -194,7 +193,6 @@ export async function saveWordingSettings(
   if (error) return { error: error.message, saved: false };
 
   revalidatePath("/settings");
-  revalidatePath("/invoices/new");
   return { error: null, saved: true };
 }
 

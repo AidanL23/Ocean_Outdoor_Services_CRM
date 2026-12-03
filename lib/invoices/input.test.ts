@@ -1,56 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { parseInvoiceHeaderForm, parseLineItemForm, parseStatusChangeForm } from "./input";
+import { parseNewInvoiceForm, parseLineItemForm, parseStatusChangeForm } from "./input";
 
 const form = (fields: Record<string, string>) => ({ get: (name: string) => fields[name] ?? null });
 
-describe("parseInvoiceHeaderForm", () => {
-  const good = {
-    client_id: "c1",
-    job_id: "j1",
-    invoice_date: "2026-11-30",
-    due_date: "2026-12-10",
-    tax_rate: "0.07",
-    message: "  Thanks!  ",
-  };
-
-  it("parses a full header", () => {
-    expect(parseInvoiceHeaderForm(form(good))).toEqual({
+describe("parseNewInvoiceForm", () => {
+  it("takes the client and project", () => {
+    expect(parseNewInvoiceForm(form({ client_id: "c1", job_id: "j1" }))).toEqual({
       ok: true,
-      value: {
-        client_id: "c1",
-        job_id: "j1",
-        invoice_date: "2026-11-30",
-        due_date: "2026-12-10",
-        tax_rate: 0.07,
-        message: "Thanks!",
-      },
+      value: { client_id: "c1", job_id: "j1" },
     });
   });
 
-  it("treats blank job, due date and message as none", () => {
-    const result = parseInvoiceHeaderForm(form({ ...good, job_id: "", due_date: "", message: " " }));
-    expect(result).toMatchObject({ ok: true, value: { job_id: null, due_date: null, message: null } });
+  it("treats a blank project as none (a maintenance invoice)", () => {
+    expect(parseNewInvoiceForm(form({ client_id: "c1", job_id: "" }))).toEqual({
+      ok: true,
+      value: { client_id: "c1", job_id: null },
+    });
   });
 
-  it("allows a due date on the invoice date, and a zero tax rate", () => {
-    const result = parseInvoiceHeaderForm(form({ ...good, due_date: good.invoice_date, tax_rate: "0" }));
-    expect(result).toMatchObject({ ok: true, value: { tax_rate: 0 } });
-  });
-
-  it.each([
-    ["no client", { client_id: "" }, /Choose a client/],
-    ["no invoice date", { invoice_date: "" }, /invoice date/],
-    ["impossible invoice date", { invoice_date: "2026-02-30" }, /invoice date/],
-    ["bad due date", { due_date: "next week" }, /valid due date/],
-    ["due before invoice date", { due_date: "2026-11-29" }, /can't be before/],
-    ["blank tax rate (G2)", { tax_rate: "" }, /tax rate/],
-    ["tax rate as a percent", { tax_rate: "7" }, /tax rate/],
-    ["negative tax rate", { tax_rate: "-0.07" }, /tax rate/],
-    ["non-numeric tax rate", { tax_rate: "abc" }, /tax rate/],
-  ])("rejects %s", (_label, change, message) => {
-    const result = parseInvoiceHeaderForm(form({ ...good, ...change }));
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(message);
+  it("needs a client", () => {
+    expect(parseNewInvoiceForm(form({ client_id: " " }))).toEqual({ ok: false, error: "Choose a client." });
   });
 });
 

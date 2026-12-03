@@ -21,7 +21,7 @@ async function invoiceNumber(invoiceId: string): Promise<string> {
 /** Creates an invoice through the app, as the New Invoice form does. */
 async function createdInvoice(clientId: string, jobId = ""): Promise<string> {
   const url = await expectRedirect(
-    createInvoice({ error: null }, form({ client_id: clientId, job_id: jobId, invoice_date: "2026-12-02", tax_rate: "0" }))
+    createInvoice({ error: null }, form({ client_id: clientId, job_id: jobId }))
   );
   return url.split("/")[2];
 }
