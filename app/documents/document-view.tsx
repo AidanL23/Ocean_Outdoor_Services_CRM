@@ -4,11 +4,9 @@ import { supabase } from "@/lib/supabase/server";
 import { Card, CardTitle } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Table, Thead, Th } from "@/components/ui/table";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { SentDocuments } from "@/components/sent-documents";
-import { lineComputations, formatCurrency } from "@/lib/invoices/calc";
 import { isInvoiceLocked, invoiceStatusLabel, DRAFT_ESTIMATE_STATUS, type DocumentType } from "@/lib/invoices/status";
 import { calendarDate } from "@/lib/contact/last-contact";
 import { formatDate } from "@/lib/agreements/schedule";
@@ -17,7 +15,7 @@ import { invoiceNumberLabel } from "@/lib/invoices/format";
 import { projectNumberLabel } from "@/lib/jobs/number";
 import { documentTotals, formatMoney, formatTaxRate } from "@/lib/documents/totals";
 import { documentLabel, documentPath } from "@/lib/documents/paths";
-import { AddLineItemForm, InvoiceStatusControls, LineItemRow } from "@/app/invoices/[id]/invoice-controls";
+import { InvoiceStatusControls } from "@/app/invoices/[id]/invoice-controls";
 import { createInvoiceFromEstimate, deleteEstimate, deletePayment } from "./actions";
 import { AddPaymentForm, EstimateStatusControls, SaveSentCopyButton } from "./document-controls";
 
@@ -31,8 +29,9 @@ function TotalRow({ label, value, strong }: { label: string; value: string; stro
 }
 
 /**
- * An estimate's or invoice's page: its status and actions, details, lines, payments,
- * saved PDFs and a preview of the document. `type` is the route's type: an estimate opened
+ * An estimate's or invoice's page: its status and actions, payments and totals, saved PDFs,
+ * a preview of the document and (for an estimate) deleting it. Its details and lines are
+ * changed on its edit page. `type` is the route's type: an estimate opened
  * at /invoices/… (or the reverse) is sent to its own address.
  */
 export async function DocumentView({ id, type }: { id: string; type: DocumentType }) {
@@ -83,7 +82,18 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      {doc.jobs ? (
+        <Link href={`/projects/${doc.jobs.id}`} className="text-sm text-gray-500 hover:underline">
+          ← {projectNumberLabel(doc.jobs.project_number)} {doc.jobs.title}
+        </Link>
+      ) : (
+        doc.clients && (
+          <Link href={`/clients/${doc.clients.id}`} className="text-sm text-gray-500 hover:underline">
+            ← {doc.clients.name}
+          </Link>
+        )
+      )}
+      <div className="mb-6 mt-1 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-gray-900">
             {label} {invoiceNumberLabel(doc.number)}
@@ -91,14 +101,10 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
             <StatusBadge status={doc.status} />
-            {doc.clients && (
+            {/* The back link above names the project, or the client when there is none. */}
+            {doc.jobs && doc.clients && (
               <Link href={`/clients/${doc.clients.id}`} className="hover:underline">
                 {doc.clients.name}
-              </Link>
-            )}
-            {doc.jobs && (
-              <Link href={`/projects/${doc.jobs.id}`} className="hover:underline">
-                · {projectNumberLabel(doc.jobs.project_number)} {doc.jobs.title}
               </Link>
             )}
             {fromEstimate.data && (
@@ -109,6 +115,11 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
           </div>
         </div>
         <div className="flex flex-wrap items-start justify-end gap-2">
+          {!locked && (
+            <LinkButton href={`${documentPath(type, doc.id)}/edit`} variant="secondary">
+              Edit
+            </LinkButton>
+          )}
           {/* A plain link: a Next.js <Link> to a download leaves the router on the PDF's
               address, and the page's server actions then post there and never finish. */}
           <a
@@ -118,43 +129,18 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
             Download PDF
           </a>
           <SaveSentCopyButton documentId={doc.id} isDraftEstimate={estimate && doc.status === DRAFT_ESTIMATE_STATUS} />
-          {!locked && (
-            <LinkButton href={`${documentPath(type, doc.id)}/edit`} variant="secondary">
-              Edit
-            </LinkButton>
+          {estimate ? (
+            <EstimateStatusControls estimateId={doc.id} status={doc.status} />
+          ) : (
+            <InvoiceStatusControls invoiceId={doc.id} status={doc.status} today={today} />
           )}
           {estimate && doc.status !== "declined" && madeInvoices.length === 0 && (
             <form action={createInvoiceFromEstimate.bind(null, doc.id)}>
               <SubmitButton pendingLabel="Creating…">Create invoice</SubmitButton>
             </form>
           )}
-          {!estimate && (
-            <InvoiceStatusControls invoiceId={doc.id} status={doc.status} today={today} />
-          )}
         </div>
       </div>
-
-      {estimate && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-gray-500">
-            {madeInvoices.length > 0 && (
-              <>
-                Invoiced as{" "}
-                {madeInvoices.map((inv, i) => (
-                  <span key={inv.id}>
-                    {i > 0 && ", "}
-                    <Link href={`/invoices/${inv.id}`} className="text-emerald-700 hover:underline">
-                      {invoiceNumberLabel(inv.number)}
-                    </Link>
-                  </span>
-                ))}
-                .
-              </>
-            )}
-          </p>
-          <EstimateStatusControls estimateId={doc.id} status={doc.status} />
-        </div>
-      )}
 
       {doc.status_reason && (
         <p className="mb-4 rounded-md border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700">
@@ -170,68 +156,20 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
         {estimate && doc.due_date && doc.due_date < today && doc.status === "sent" && (
           <span className="ml-2 text-amber-700">Past its good-until date: mark it expired?</span>
         )}
-      </div>
-
-      <Card className="mb-6">
-        <CardTitle>Lines</CardTitle>
-        {items.length > 0 ? (
-          <Table>
-            <Thead>
-              <Th>Date</Th>
-              <Th>Description</Th>
-              <Th>Action</Th>
-              <Th>Qty</Th>
-              <Th>Unit Price</Th>
-              <Th>Pretax/Gross</Th>
-              <Th>Discount</Th>
-              <Th>Total</Th>
-              <Th />
-            </Thead>
-            <tbody>
-              {items.map((item) => {
-                const calc = lineComputations({
-                  qty: Number(item.qty),
-                  unit_price: Number(item.unit_price),
-                  discount_pct: Number(item.discount_pct),
-                });
-                return (
-                  <LineItemRow
-                    key={item.id}
-                    invoiceId={doc.id}
-                    itemId={item.id}
-                    locked={locked}
-                    item={{
-                      line_date: item.line_date,
-                      description: item.description,
-                      action: item.action,
-                      qty: Number(item.qty),
-                      unit_price: Number(item.unit_price),
-                      discount_pct: Number(item.discount_pct),
-                    }}
-                    cells={[
-                      item.line_date ?? "—",
-                      item.description,
-                      item.action ?? "—",
-                      String(item.qty),
-                      formatCurrency(Number(item.unit_price)),
-                      formatCurrency(calc.pretaxGross),
-                      `${item.discount_pct}%`,
-                      formatCurrency(calc.total),
-                    ]}
-                  />
-                );
-              })}
-            </tbody>
-          </Table>
-        ) : (
-          <p className="mb-4 text-sm text-gray-500">No lines yet.</p>
+        {madeInvoices.length > 0 && (
+          <>
+            {" · Invoiced as "}
+            {madeInvoices.map((inv, i) => (
+              <span key={inv.id}>
+                {i > 0 && ", "}
+                <Link href={`/invoices/${inv.id}`} className="text-emerald-700 hover:underline">
+                  {invoiceNumberLabel(inv.number)}
+                </Link>
+              </span>
+            ))}
+          </>
         )}
-        {!locked && <AddLineItemForm invoiceId={doc.id} defaultAction={estimate ? "" : undefined} />}
-        <p className="mt-2 text-xs text-gray-500">
-          The PDF shows each line&apos;s description and total{estimate ? "" : " (and its date, if set)"}. For a lump
-          sum, enter quantity 1 and the amount as the unit price.
-        </p>
-      </Card>
+      </div>
 
       <div className="mb-6 grid gap-6 md:grid-cols-2">
         <Card>

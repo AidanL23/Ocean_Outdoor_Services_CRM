@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Input, Textarea, Label, FieldGroup } from "@/components/ui/field";
 import { Button, LinkButton } from "@/components/ui/button";
 import { keepOnError, type Kept } from "@/lib/form-state";
 import { PlaceholderHelp } from "@/components/placeholder-help";
+import { followDueDate, isTypedDate } from "@/lib/documents/due-date";
 import { updateDocument, type DocumentFormState } from "./actions";
 
 export type DocumentDetailsValues = {
@@ -28,17 +29,21 @@ export type DocumentDetailsValues = {
 /**
  * A document's details and wording. The client, project and number are shown but can't
  * change. The wording is this document's own copy of the standard wording in settings.
+ * The due (good-until) date moves with the document date while it is still `dueDays` after
+ * it, as settings give; once set by hand it stays.
  */
 export function DocumentDetailsForm({
   doc,
   clientName,
   projectLabel,
   cancelHref,
+  dueDays,
 }: {
   doc: DocumentDetailsValues;
   clientName: string;
   projectLabel: string;
   cancelHref: string;
+  dueDays: number;
 }) {
   const [state, formAction, pending] = useActionState(
     (prev: Kept<DocumentFormState>, formData: FormData) => keepOnError(updateDocument(doc.id, prev, formData), formData),
@@ -47,6 +52,17 @@ export function DocumentDetailsForm({
   const v = state.values;
   const estimate = doc.document_type === "estimate";
   const text = (name: keyof DocumentDetailsValues) => v?.[name] ?? String(doc[name] ?? "");
+  const [date, setDate] = useState(text("invoice_date"));
+  const [dueDate, setDueDate] = useState(text("due_date"));
+  // The last finished date typed, which the due date is measured from.
+  const [lastDate, setLastDate] = useState(date);
+
+  function chooseDate(value: string) {
+    setDate(value);
+    if (!isTypedDate(value)) return;
+    setDueDate(followDueDate(lastDate, value, dueDate, dueDays));
+    setLastDate(value);
+  }
 
   return (
     <form action={formAction}>
@@ -67,11 +83,18 @@ export function DocumentDetailsForm({
       <div className="grid grid-cols-3 gap-x-4">
         <FieldGroup>
           <Label htmlFor="invoice_date">{estimate ? "Estimate date" : "Invoice date"}</Label>
-          <Input id="invoice_date" name="invoice_date" type="date" required defaultValue={text("invoice_date")} />
+          <Input
+            id="invoice_date"
+            name="invoice_date"
+            type="date"
+            required
+            value={date}
+            onChange={(e) => chooseDate(e.target.value)}
+          />
         </FieldGroup>
         <FieldGroup>
           <Label htmlFor="due_date">{estimate ? "Good until" : "Due by"}</Label>
-          <Input id="due_date" name="due_date" type="date" defaultValue={text("due_date")} />
+          <Input id="due_date" name="due_date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </FieldGroup>
         <FieldGroup>
           <Label htmlFor="tax_rate">Tax rate (0.07 = 7%)</Label>

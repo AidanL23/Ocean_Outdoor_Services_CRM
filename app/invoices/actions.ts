@@ -5,7 +5,10 @@ import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase/server";
 import { isInvoiceLocked } from "@/lib/invoices/status";
 import { getCompanySettings } from "@/lib/settings";
-import { parseInvoiceHeaderForm, parseLineItemForm, parseStatusChangeForm } from "@/lib/invoices/input";
+import { parseLineItemForm, parseNewInvoiceForm, parseStatusChangeForm } from "@/lib/invoices/input";
+import { addDays } from "@/lib/agreements/schedule";
+import { calendarDate } from "@/lib/contact/last-contact";
+import { APP_TIME_ZONE } from "@/lib/time-zone";
 
 /** Result of an invoice form: an error to show, or saved. */
 export type InvoiceFormState = { error: string | null; saved?: boolean };
@@ -14,12 +17,14 @@ const SAVED: InvoiceFormState = { error: null, saved: true };
 const failed = (error: string): InvoiceFormState => ({ error });
 
 /**
- * A new invoice. The database numbers it (migration 006): after its project (P1087,
- * P1087-2, ...), or the next M number when it has no project. Its client and project
- * can't change afterwards, so its number never does.
+ * A new invoice for a client and, optionally, one of their projects; then opens its edit page.
+ * The database numbers it (migration 006): after its project (P1087, P1087-2, ...), or the
+ * next M number when it has no project. Its client and project can't change afterwards, so
+ * its number never does. It starts dated today, due after the days in settings, with the
+ * default tax rate, message and payment instructions from settings.
  */
 export async function createInvoice(_prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
-  const parsed = parseInvoiceHeaderForm(formData);
+  const parsed = parseNewInvoiceForm(formData);
   if (!parsed.ok) return failed(parsed.error);
   const invoice = parsed.value;
 
@@ -33,12 +38,17 @@ export async function createInvoice(_prev: InvoiceFormState, formData: FormData)
     }
   }
   const settings = await getCompanySettings();
+  const today = calendarDate(new Date(), APP_TIME_ZONE);
 
   const { data, error } = await supabase
     .from("invoices")
     .insert({
       ...invoice,
       document_type: "invoice",
+      invoice_date: today,
+      due_date: addDays(today, settings.invoice_due_days),
+      tax_rate: settings.default_tax_rate,
+      message: settings.invoice_message || null,
       title: job?.title ?? null,
       summary: job?.scope_of_work ?? null,
       payment_method_text: settings.payment_instructions || null,
@@ -51,7 +61,7 @@ export async function createInvoice(_prev: InvoiceFormState, formData: FormData)
   revalidatePath("/invoices");
   revalidatePath(`/clients/${invoice.client_id}`);
   if (invoice.job_id) revalidatePath(`/projects/${invoice.job_id}`);
-  redirect(`/invoices/${data.id}`);
+  redirect(`/invoices/${data.id}/edit`);
 }
 
 /** The job, if it belongs to the client (an invoice's job is one of its client's); throws otherwise. */
@@ -93,6 +103,9 @@ function revalidateInvoice(invoiceId: string, clientIds: (string | null)[]) {
 function revalidateLines(documentId: string) {
   revalidatePath(`/invoices/${documentId}`);
   revalidatePath(`/estimates/${documentId}`);
+  // Lines are edited on the edit page.
+  revalidatePath(`/invoices/${documentId}/edit`);
+  revalidatePath(`/estimates/${documentId}/edit`);
   revalidatePath("/estimates");
 }
 

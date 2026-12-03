@@ -45,7 +45,7 @@ There is **no login yet** (Phase 8), so only run the app where you trust everyon
 **Maintenance agreements** (opened from the client page)
 - Schedule parts (date range, every 1–4 weeks, price per visit), flat monthly or per-visit billing, tasks and service areas, draft → active → ended, and renew for the next year.
 - Visits marked done or skipped, moved, or added one-off; **extras** (e.g. hedge trimming, pet waste fee) logged on top without changing the price.
-- **Delete** while nothing is recorded on it (no visit marked done, no extras) and no contract is accepted; otherwise end it. Its other contracts and their saved PDFs go with it, and the confirmation says so (as does a client's).
+- **Delete** (a card at the bottom of the page, which says why when it isn't allowed) while nothing is recorded on it (no visit marked done, no extras) and no contract is accepted; otherwise end it. Its other contracts and their saved PDFs go with it, and the confirmation says so (as does a client's).
 
 **Maintenance contracts** (made from an agreement page: **New contract**)
 - Versions V1, V2, … per agreement, styled after Robbie's 702 Orange St contract: overview, objective, a pricing table with the tasks, service areas and timeline ($/visit × visits = total ÷ months = monthly price), billing note, additional services, pet waste policy, acceptance and signature line, contact block, a footer with the page number and terms on every page, and a calendar page per year with the visit dates highlighted.
@@ -60,12 +60,12 @@ There is **no login yet** (Phase 8), so only run the app where you trust everyon
 - **Delete** an estimate unless it has a deposit or an invoice was made from it (decline it instead).
 
 **Invoices** (`/invoices`)
-- Create from a client or project (the project must be one of the client's). The tax rate starts at the default from settings, and the due date that many days out.
+- **New Invoice** asks only for the client and, optionally, one of the client's projects (they set the number). The date starts as today, the due date the set number of days out, and the tax rate and message as in settings; it then opens the invoice's edit page.
 - **Numbering:** an invoice for a project takes its number (P1087, then P1087-2, P1087-3); an invoice with no project is a maintenance invoice and gets the next **M number** (M11001). Invoices from before Phase 5 keep their plain number (#12). An invoice's client and project can't change once it exists, so its number never does.
 - Line items with date, action, quantity, unit price and discount; totals with tax, rounded to cents. **Payments** (date, amount, method, note) are subtracted from the amount due.
-- **Edit** the details (title, summary, dates, tax rate, payment method, message) and each line inline, with validation.
+- **Edit** the details (title, summary, dates, tax rate, payment method, message) and the lines (inline, saved as you go), with validation. Changing the invoice date moves the due date with it, unless the due date was set by hand (the same for an estimate's good-until date).
 - Invoices are **never deleted**. Mark Paid or Unpaid; **Void** (final: the invoice is locked) or mark **Uncollectible** (can still be marked paid later), each with a reason and a date.
-**Estimate and invoice documents**: each page shows a preview of the document, styled after Robbie's V4 documents (blue band, logo and company details from settings). **Download PDF** saves it under his file naming (`P1061 Estimate - Fire Pit Area Installation 1 Cowrie Lane 9-15-2026.pdf`). **Save sent copy** stores the PDF as it is now in a private Supabase Storage bucket; saved copies open from the document, client and project pages (a draft estimate becomes Sent). PDFs are made on the server with a Chromium-based browser (Microsoft Edge or Chrome on Windows; set `CHROME_PATH` to use another).
+**Estimate and invoice documents**: each page links back to its project (or client), has one row of buttons (Edit, Download PDF, Save sent copy, Mark as …, and Create invoice on an estimate), then payments and totals, saved PDFs and a preview of the document, styled after Robbie's V4 documents (blue band, logo and company details from settings). **Download PDF** saves it under his file naming (`P1061 Estimate - Fire Pit Area Installation 1 Cowrie Lane 9-15-2026.pdf`). **Save sent copy** stores the PDF as it is now in a private Supabase Storage bucket; saved copies open from the document, client and project pages (a draft estimate becomes Sent). PDFs are made on the server with a Chromium-based browser (Microsoft Edge or Chrome on Windows; set `CHROME_PATH` to use another).
 
 **Settings** (`/settings`)
 - **Company:** name, address, phone, email, sender email and payment instructions. The name shows in the page header and title.

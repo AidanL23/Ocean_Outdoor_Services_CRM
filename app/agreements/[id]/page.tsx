@@ -70,8 +70,8 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
   const billed = a.monthly_price !== null && a.billing_months !== null ? Number(a.monthly_price) * a.billing_months : null;
   const term = { startDate: a.start_date, endDate: a.end_date };
   const extraOptions = extraServices.filter((e) => e.active);
-  const canDelete =
-    canDeleteAgreement(visits, extras.length) && !contracts.data.some((c) => c.status === "accepted");
+  const hasAcceptedContract = contracts.data.some((c) => c.status === "accepted");
+  const canDelete = canDeleteAgreement(visits, extras.length) && !hasAcceptedContract;
   // Dates the schedule gives; any other visit was added or moved by hand.
   const scheduled = new Set(
     generateVisits(
@@ -145,16 +145,6 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
               label="End"
               question="End this agreement? It stays on record as Ended."
               confirmLabel="End agreement"
-            />
-          )}
-          {canDelete && (
-            <ConfirmButton
-              action={deleteAgreement.bind(null, id)}
-              label="Delete"
-              question={`Delete this agreement with its schedule and visits${
-                contracts.data.length > 0 ? `, and its ${plural(contracts.data.length, "contract")} with their saved PDFs` : ""
-              }? This can't be undone.`}
-              confirmLabel="Delete agreement"
             />
           )}
         </div>
@@ -363,6 +353,31 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
             </Card>
           )
         )}
+
+        <Card className="md:col-span-2">
+          <CardTitle>Delete agreement</CardTitle>
+          {canDelete ? (
+            <ConfirmButton
+              action={deleteAgreement.bind(null, id)}
+              label="Delete agreement"
+              question={`Delete this agreement with its schedule and visits${
+                contracts.data.length > 0 ? `, and its ${plural(contracts.data.length, "contract")} with their saved PDFs` : ""
+              }? This can't be undone.`}
+              confirmLabel="Delete agreement"
+            />
+          ) : (
+            <p className="text-sm text-gray-600">
+              {hasAcceptedContract
+                ? "This agreement has an accepted contract, so it can't be deleted."
+                : "This agreement has visits marked done or extras logged, so it can't be deleted."}{" "}
+              {a.status === "active"
+                ? "End it instead."
+                : a.status === "draft"
+                  ? "Activate it from its edit page when it's agreed."
+                  : "It stays on record."}
+            </p>
+          )}
+        </Card>
       </div>
     </div>
   );

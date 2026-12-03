@@ -1,17 +1,16 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Input, Textarea, Select, Label, FieldGroup } from "@/components/ui/field";
+import { Select, Label, FieldGroup } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { createInvoice, type InvoiceFormState } from "@/app/invoices/actions";
-import { keepOnError, type Kept } from "@/lib/form-state";
-import { addDays, isYmd } from "@/lib/agreements/schedule";
 
 type Project = { id: string; title: string; client_id: string | null; project_number: number };
 
 /**
- * A new invoice. The project list only shows the chosen client's projects. With a
- * project it's numbered after it (P1087); with none it's a maintenance invoice (M number).
+ * A new invoice: only its client and project, which fix its number. The project list only
+ * shows the chosen client's projects. With a project it's numbered after it (P1087); with
+ * none it's a maintenance invoice (M number). Everything else is set on its edit page.
  */
 export function NewInvoiceForm({
   clients,
@@ -20,38 +19,14 @@ export function NewInvoiceForm({
 }: {
   clients: { id: string; name: string }[];
   projects: Project[];
-  defaults: {
-    client_id: string;
-    job_id: string;
-    invoice_date: string;
-    due_date: string;
-    due_days: number;
-    tax_rate: number;
-    /** The invoice message from settings. */
-    message: string;
-  };
+  defaults: { client_id: string; job_id: string };
 }) {
   const [clientId, setClientId] = useState(defaults.client_id);
   const [jobId, setJobId] = useState(
     projects.some((p) => p.id === defaults.job_id && p.client_id === defaults.client_id) ? defaults.job_id : ""
   );
-  const [state, formAction, pending] = useActionState(
-    (prev: Kept<InvoiceFormState>, formData: FormData) => keepOnError(createInvoice(prev, formData), formData),
-    { error: null } as Kept<InvoiceFormState>
-  );
-  const v = state.values;
+  const [state, formAction, pending] = useActionState(createInvoice, { error: null } as InvoiceFormState);
   const clientProjects = projects.filter((p) => p.client_id === clientId);
-
-  // The due date follows the invoice date (due days from settings) until it's set by hand.
-  const [invoiceDate, setInvoiceDate] = useState(defaults.invoice_date);
-  const [dueDate, setDueDate] = useState(defaults.due_date);
-  const [dueDateChosen, setDueDateChosen] = useState(false);
-
-  function chooseInvoiceDate(date: string) {
-    setInvoiceDate(date);
-    // Not while the year is still being typed (0002-12-20, 0020-12-20, ...).
-    if (!dueDateChosen && isYmd(date) && /^[1-9]/.test(date)) setDueDate(addDays(date, defaults.due_days));
-  }
 
   function chooseClient(id: string) {
     setClientId(id);
@@ -84,52 +59,14 @@ export function NewInvoiceForm({
             </option>
           ))}
         </Select>
-        <p className="mt-1 text-xs text-gray-500">The client and project can&apos;t be changed after the invoice is created.</p>
-      </FieldGroup>
-      <FieldGroup>
-        <Label htmlFor="invoice_date">Invoice Date</Label>
-        <Input
-          id="invoice_date"
-          name="invoice_date"
-          type="date"
-          required
-          value={invoiceDate}
-          onChange={(e) => chooseInvoiceDate(e.target.value)}
-        />
-      </FieldGroup>
-      <FieldGroup>
-        <Label htmlFor="due_date">Due Date</Label>
-        <Input
-          id="due_date"
-          name="due_date"
-          type="date"
-          value={dueDate}
-          onChange={(e) => {
-            setDueDate(e.target.value);
-            setDueDateChosen(true);
-          }}
-        />
-      </FieldGroup>
-      <FieldGroup>
-        <Label htmlFor="tax_rate">Tax Rate (0.07 = 7%)</Label>
-        <Input
-          id="tax_rate"
-          name="tax_rate"
-          type="number"
-          step="0.0001"
-          min="0"
-          max="1"
-          required
-          defaultValue={v?.tax_rate ?? defaults.tax_rate}
-        />
-      </FieldGroup>
-      <FieldGroup>
-        <Label htmlFor="message">Message</Label>
-        <Textarea id="message" name="message" rows={2} defaultValue={v?.message ?? defaults.message} />
+        <p className="mt-1 text-xs text-gray-500">
+          The client and project set the invoice&apos;s number, so they can&apos;t be changed afterwards. The dates, tax
+          rate, message and lines are set on the next page.
+        </p>
       </FieldGroup>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending}>
-          {pending ? "Creating…" : "Create Invoice"}
+          {pending ? "Creating…" : "Create invoice"}
         </Button>
         <p aria-live="polite" className="text-sm text-red-700">
           {state.error}

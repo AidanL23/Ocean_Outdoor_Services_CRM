@@ -45,21 +45,19 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
             <span>{model.term}</span>
           </div>
         </div>
-        <div className="flex flex-col items-end gap-2">
-          <div className="flex flex-wrap items-start justify-end gap-2">
-            <LinkButton href={`/contracts/${id}/edit`} variant="secondary">
-              Edit
-            </LinkButton>
-            {/* A plain link: a Next.js <Link> to a download leaves the router on the PDF's
-                address, and the page's server actions then post there and never finish. */}
-            <a
-              href={`/api/contracts/${id}/pdf?download=1`}
-              className="inline-flex items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50"
-            >
-              Download PDF
-            </a>
-            <SaveContractCopyButton contractId={id} isDraft={contract.status === DRAFT_CONTRACT_STATUS} />
-          </div>
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          <LinkButton href={`/contracts/${id}/edit`} variant="secondary">
+            Edit
+          </LinkButton>
+          {/* A plain link: a Next.js <Link> to a download leaves the router on the PDF's
+              address, and the page's server actions then post there and never finish. */}
+          <a
+            href={`/api/contracts/${id}/pdf?download=1`}
+            className="inline-flex items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50"
+          >
+            Download PDF
+          </a>
+          <SaveContractCopyButton contractId={id} isDraft={contract.status === DRAFT_CONTRACT_STATUS} />
           <ContractStatusControls contractId={id} status={contract.status} />
         </div>
       </div>
