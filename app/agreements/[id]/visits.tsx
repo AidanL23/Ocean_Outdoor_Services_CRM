@@ -14,6 +14,7 @@ import { formatDate } from "@/lib/agreements/schedule";
 import type { Term } from "@/lib/agreements/visits";
 import type { BilledOn } from "@/lib/agreements/load";
 import { BilledTag } from "./billed-tag";
+import { ErrorText } from "@/components/ui/error-text";
 import { keepOnError, type Kept } from "@/lib/form-state";
 import {
   addExtra,
@@ -50,10 +51,6 @@ export type ExtraOption = { id: string; name: string; default_price: number | nu
 
 const initial: Kept<VisitFormState> = { error: null, saved: false };
 const small = "px-2 py-1 text-xs";
-
-function ErrorText({ error }: { error: string | null }) {
-  return error ? <p className="mt-1 text-sm text-red-700">{error}</p> : null;
-}
 
 /** One extra under a visit or in a month's list, with Remove behind a confirmation. */
 export function ExtraLine({ extra, showDate }: { extra: ExtraRow; showDate?: boolean }) {
@@ -184,7 +181,7 @@ export function ExtraForm({
           Cancel
         </Button>
       </div>
-      <ErrorText error={state.error} />
+      <ErrorText error={state.error} className="mt-1" />
     </form>
   );
 }
@@ -280,7 +277,7 @@ export function VisitItem({
           )}
         </div>
       </div>
-      <ErrorText error={statusState.error} />
+      <ErrorText error={statusState.error} className="mt-1" />
 
       {mode === "edit" && (
         <form action={editAction} className="mt-2 rounded-md border border-gray-200 bg-gray-50 p-3">
@@ -310,7 +307,7 @@ export function VisitItem({
               Cancel
             </Button>
           </div>
-          <ErrorText error={editState.error} />
+          <ErrorText error={editState.error} className="mt-1" />
         </form>
       )}
 
@@ -397,7 +394,7 @@ export function AddVisitOrExtra({
               Cancel
             </Button>
           </div>
-          <ErrorText error={state.error} />
+          <ErrorText error={state.error} className="mt-1" />
         </form>
       )}
 

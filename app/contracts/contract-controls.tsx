@@ -5,20 +5,13 @@ import { Button, LinkButton } from "@/components/ui/button";
 import { FieldGroup, Label, Textarea } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { PlaceholderHelp } from "@/components/placeholder-help";
+import { ErrorText } from "@/components/ui/error-text";
 import { keepOnError, type Kept } from "@/lib/form-state";
 import { CONTRACT_STATUSES } from "@/lib/contracts/status";
 import { CONTRACT_PLACEHOLDERS, CONTRACT_WORDING_FIELDS, type ContractWording } from "@/lib/contracts/wording";
 import { changeContractStatus, saveContractCopy, updateContract, type ContractFormState } from "./actions";
 
 const initial: Kept<ContractFormState> = { error: null };
-
-function ErrorText({ error }: { error: string | null }) {
-  return error ? (
-    <p aria-live="polite" className="text-sm text-red-700">
-      {error}
-    </p>
-  ) : null;
-}
 
 /** Saves the PDF as it is now as the copy that was sent; a draft contract becomes sent. */
 export function SaveContractCopyButton({ contractId, isDraft }: { contractId: string; isDraft: boolean }) {

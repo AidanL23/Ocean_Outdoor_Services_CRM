@@ -17,6 +17,7 @@ import { documentPath } from "@/lib/documents/paths";
 import { loadDocument } from "@/lib/documents/load";
 import { htmlToPdf } from "@/lib/documents/pdf";
 import { DOCUMENTS_BUCKET } from "@/lib/documents/storage";
+import { removeStoredPdfs } from "@/lib/documents/cleanup";
 
 export type DocumentFormState = { error: string | null; saved?: boolean };
 
@@ -267,8 +268,7 @@ export async function deleteEstimate(id: string) {
   const { error } = await supabase.rpc("delete_estimate", { p_estimate_id: id });
   if (error) throw new Error(error.message);
 
-  // Best effort: a leftover file is harmless (nothing links to it any more).
-  if (files.length > 0) await supabase.storage.from(DOCUMENTS_BUCKET).remove(files.map((f) => f.storage_path));
+  await removeStoredPdfs(files.map((f) => f.storage_path));
 
   revalidateDocument(doc);
   redirect(doc.job_id ? `/projects/${doc.job_id}` : `/clients/${doc.client_id}`);

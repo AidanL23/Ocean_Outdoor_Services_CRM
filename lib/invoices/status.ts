@@ -28,10 +28,6 @@ export function isEstimateStatus(value: unknown): value is EstimateStatus {
   return ESTIMATE_STATUSES.some((s) => s.value === value);
 }
 
-export function estimateStatusLabel(status: string): string {
-  return ESTIMATE_STATUSES.find((s) => s.value === status)?.label ?? status;
-}
-
 export const INVOICE_STATUSES = [
   { value: "draft", label: "Draft" },
   { value: "unpaid", label: "Unpaid" },

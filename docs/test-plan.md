@@ -147,6 +147,7 @@ Run server actions and queries against the test project.
 - Note edit and delete work and trigger Last Contact recompute.
 - G3, G4, G5 tests: invalid line values, unknown status, mismatched ids.
 - Every delete action tested twice: once on the intended row, once to prove a neighbour row is untouched.
+- `createJob` and `updateJob` refuse another client's property (`tests/integration/deletes.int.test.ts`). That New and Edit Project list only the client's own properties is a manual check (section 8).
 - Built in `tests/integration/deletes.int.test.ts` (deletes, archive, migration 005 constraints) and `edits.int.test.ts` (notes, invoice status, header and line items). Property edit/delete and agreement delete (blocked by a done visit or any extra) are covered there too.
 
 **Phase 5 (company settings and numbering)**
@@ -207,6 +208,7 @@ Plus a **smoke test:** every route returns 200 with an empty database (the `/cli
 - Estimate and invoice PDFs (Phase 6a): they match Robbie's V4 examples (the 1061 estimate on one page), the logo fits the blue band, a long document breaks across pages cleanly, the downloaded file name follows his style, and the Download PDF, Save sent copy and Saved PDFs links work on the estimate, invoice, client and project pages.
 - Page pattern (Phase 6b run 2): estimate, invoice and contract pages have the back link and one button row (Edit, Download PDF, Save sent copy, Mark as …, then Create invoice on an estimate); lines are added and changed on the edit page; the agreement page's Delete card says why when deleting isn't allowed.
 - Contract PDFs (Phase 6b): the 702 Orange St contract matches Robbie's (logo on pages 1 and 2, the footer with page number and terms on every page, the calendar page with the 18 visit dates highlighted), an agreement spanning two years gets two calendar pages, and the buttons on the contract, agreement and client pages work.
+- New and Edit Project offer only the chosen client's properties, and changing the client on New Project clears the property. Edit Project warns when the project is linked to a property that isn't its client's.
 
 ## 9. Build order and exit criteria
 
