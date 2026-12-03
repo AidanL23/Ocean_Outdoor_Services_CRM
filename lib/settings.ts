@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase/server";
 import { DEFAULT_CONTACT_THRESHOLDS, type ContactThresholds } from "@/lib/contact/last-contact";
 import type { CompanyProfile, DocumentSettings } from "@/lib/company/profile";
 import type { WordingSettings } from "@/lib/documents/input";
+import { CONTRACT_WORDING_FIELDS, settingsColumn, type ContractWording } from "@/lib/contracts/wording";
 
 /** Last Contact colour thresholds from the single app_settings row (defaults if the row is missing). */
 export async function getContactThresholds(): Promise<ContactThresholds> {
@@ -73,6 +74,19 @@ export async function getCompanySettings(): Promise<CompanySettings> {
     .single();
   if (error) throw new Error(error.message);
   return { ...data, default_tax_rate: Number(data.default_tax_rate) };
+}
+
+/** The standard contract wording (migration 009), named as a contract's fields. */
+export async function getContractWording(): Promise<ContractWording> {
+  const { data, error } = await supabase
+    .from("app_settings")
+    .select(
+      "contract_overview_text, contract_objective_text, contract_billing_text, contract_additional_services_text, contract_pet_waste_text, contract_contact_text, contract_footer_text, contract_calendar_note_text"
+    )
+    .eq("id", true)
+    .single();
+  if (error) throw new Error(error.message);
+  return Object.fromEntries(CONTRACT_WORDING_FIELDS.map(({ name }) => [name, data[settingsColumn(name)]])) as ContractWording;
 }
 
 /** What the header and page titles show: the company name and logo. Read once per request. */

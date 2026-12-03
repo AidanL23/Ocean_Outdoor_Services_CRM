@@ -27,12 +27,17 @@ export function documentFileName({
 }): string {
   const label = type === "estimate" ? "Estimate" : "Invoice";
   const rest = [title?.trim(), splitAddress(address).line1, fileNameDate(date)].filter(Boolean).join(" ");
-  const name = `${number} ${label} - ${rest}`
+  return safeFileName(`${number} ${label} - ${rest}`);
+}
+
+/** The name as a Windows-safe PDF file name. */
+export function safeFileName(name: string): string {
+  const safe = name
     // Characters Windows doesn't allow in file names, and control characters.
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")
     .replace(/\s+/g, " ")
     .trim()
     // Windows drops trailing dots and spaces.
     .replace(/[. ]+$/, "");
-  return `${name}.pdf`;
+  return `${safe}.pdf`;
 }

@@ -2,11 +2,18 @@ import { Card, CardTitle } from "@/components/ui/card";
 import {
   getCompanySettings,
   getContactThresholds,
+  getContractWording,
   getExtraServices,
   getServiceTasks,
   getServiceTypes,
 } from "@/lib/settings";
-import { CompanyProfileForm, DocumentSettingsForm, LogoForm, WordingSettingsForm } from "./company-forms";
+import {
+  CompanyProfileForm,
+  ContractWordingForm,
+  DocumentSettingsForm,
+  LogoForm,
+  WordingSettingsForm,
+} from "./company-forms";
 import { ThresholdsForm } from "./thresholds-form";
 import { ExtraServicesList, ServiceTasksList, ServiceTypesList } from "./service-lists";
 import { saveExtraService, saveServiceTask, saveServiceType } from "./actions";
@@ -14,12 +21,13 @@ import { saveExtraService, saveServiceTask, saveServiceType } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const [company, thresholds, serviceTypes, serviceTasks, extraServices] = await Promise.all([
+  const [company, thresholds, serviceTypes, serviceTasks, extraServices, contractWording] = await Promise.all([
     getCompanySettings(),
     getContactThresholds(),
     getServiceTypes(),
     getServiceTasks(),
     getExtraServices(),
+    getContractWording(),
   ]);
 
   return (
@@ -61,6 +69,17 @@ export default async function SettingsPage() {
             by …&quot;, e.g. &quot;Zelle to you@example.com&quot;).
           </p>
           <WordingSettingsForm settings={company} />
+        </Card>
+
+        <Card>
+          <CardTitle>Contract wording</CardTitle>
+          <p className="mb-4 text-sm text-gray-600">
+            Copied to each new maintenance contract, where it can be changed for that contract.
+            Changing it here doesn&apos;t change contracts already made. A line starting with
+            &quot;- &quot; prints as a bullet. Put the owner&apos;s name in the contact block, e.g.
+            &quot;Robert Van Pelt – Owner/Manager&quot;.
+          </p>
+          <ContractWordingForm wording={contractWording} />
         </Card>
 
         <Card>

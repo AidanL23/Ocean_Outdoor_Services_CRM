@@ -31,9 +31,10 @@ function browserPath(): string {
 /**
  * Prints a self-contained HTML document (render.ts) to a Letter-size PDF. Scripts are off
  * and the page may not load anything over the network: everything it needs, the logo
- * included, is in the HTML.
+ * included, is in the HTML. `footer` is HTML printed at the foot of every page (contracts:
+ * the page number and terms); the page's bottom margin must leave room for it.
  */
-export async function htmlToPdf(html: string): Promise<Buffer> {
+export async function htmlToPdf(html: string, { footer }: { footer?: string } = {}): Promise<Buffer> {
   const browser = await puppeteer.launch({ executablePath: browserPath(), headless: true });
   try {
     const page = await browser.newPage();
@@ -44,7 +45,12 @@ export async function htmlToPdf(html: string): Promise<Buffer> {
       else void request.abort();
     });
     await page.setContent(html, { waitUntil: "load" });
-    const pdf = await page.pdf({ format: "letter", printBackground: true, preferCSSPageSize: true });
+    const pdf = await page.pdf({
+      format: "letter",
+      printBackground: true,
+      preferCSSPageSize: true,
+      ...(footer ? { displayHeaderFooter: true, headerTemplate: "<span></span>", footerTemplate: footer } : {}),
+    });
     return Buffer.from(pdf);
   } finally {
     await browser.close();

@@ -9,8 +9,15 @@ import { keepOnError, type Kept } from "@/lib/form-state";
 import type { CompanySettings } from "@/lib/settings";
 import { PlaceholderHelp } from "@/components/placeholder-help";
 import {
+  CONTRACT_PLACEHOLDERS,
+  CONTRACT_WORDING_FIELDS,
+  settingsColumn,
+  type ContractWording,
+} from "@/lib/contracts/wording";
+import {
   removeLogo,
   saveCompanyProfile,
+  saveContractWording,
   saveDocumentSettings,
   saveWordingSettings,
   uploadLogo,
@@ -146,6 +153,32 @@ export function WordingSettingsForm({ settings }: { settings: CompanySettings })
       {area("estimate_payment_terms_text", "Estimate: payment terms", 5)}
       {area("estimate_approval_text", "Estimate: approval and scheduling", 4)}
       {area("invoice_message", "Invoice: message (shown at the bottom; leave blank for none)", 2)}
+      <SaveRow state={state} />
+    </form>
+  );
+}
+
+/** The standard contract wording, named as in app_settings (contract_overview_text, …). */
+export function ContractWordingForm({ wording }: { wording: ContractWording }) {
+  const [state, formAction] = useSettingsForm(saveContractWording);
+  const v = state.values;
+  return (
+    <form action={formAction} className="max-w-2xl">
+      <PlaceholderHelp placeholders={CONTRACT_PLACEHOLDERS} />
+      {CONTRACT_WORDING_FIELDS.map(({ name, label }) => {
+        const column = settingsColumn(name);
+        return (
+          <FieldGroup key={name}>
+            <Label htmlFor={column}>{label}</Label>
+            <Textarea
+              id={column}
+              name={column}
+              rows={name === "pet_waste_text" || name === "overview_text" || name === "additional_services_text" ? 6 : 3}
+              defaultValue={v?.[column] ?? wording[name]}
+            />
+          </FieldGroup>
+        );
+      })}
       <SaveRow state={state} />
     </form>
   );

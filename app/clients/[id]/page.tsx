@@ -34,6 +34,7 @@ export default async function ClientDetailPage({
     { data: agreements, error: agreementsError },
     thresholds,
     { data: pdfs, error: pdfsError },
+    { data: contractPdfs, error: contractPdfsError },
   ] = await Promise.all([
       supabase.from("clients").select("*").eq("id", id).single(),
       supabase
@@ -75,12 +76,20 @@ export default async function ClientDetailPage({
         .select("id, file_name, created_at, invoices!inner(client_id)")
         .eq("invoices.client_id", id)
         .order("created_at", { ascending: false }),
+      supabase
+        .from("document_pdfs")
+        .select("id, file_name, created_at, agreement_contracts!inner(service_agreements!inner(client_id))")
+        .eq("agreement_contracts.service_agreements.client_id", id)
+        .order("created_at", { ascending: false }),
     ]);
 
   if (!client) notFound();
   if (lastContactError) throw new Error(lastContactError.message);
   if (agreementsError) throw new Error(agreementsError.message);
   if (pdfsError) throw new Error(pdfsError.message);
+  if (contractPdfsError) throw new Error(contractPdfsError.message);
+  // Estimates', invoices' and contracts' saved PDFs, newest first.
+  const savedPdfs = [...pdfs, ...contractPdfs].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const estimates = (invoices ?? []).filter((d) => d.document_type === "estimate");
   const realInvoices = (invoices ?? []).filter((d) => d.document_type === "invoice");
 
@@ -252,7 +261,7 @@ export default async function ClientDetailPage({
 
         <Card>
           <CardTitle>Saved PDFs (as sent)</CardTitle>
-          <SentDocuments files={pdfs} />
+          <SentDocuments files={savedPdfs} />
         </Card>
 
         <Card>

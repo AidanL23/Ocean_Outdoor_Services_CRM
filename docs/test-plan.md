@@ -166,6 +166,14 @@ Run server actions and queries against the test project.
 - Built in `tests/integration/documents.int.test.ts`. The document itself (HTML and its numbers, the 1061 estimate and invoice) is unit tested in `lib/documents/*.test.ts`. What the PDF looks like, and the buttons on the pages, are checked by hand (section 8).
 - The Round 1 header alignment task was dropped (Phase 6a replaced the Word template with PDFs).
 
+**Phase 6b (maintenance contracts)**
+- New contracts are drafts numbered V1, V2, … per agreement, with the wording copied from settings; editing keeps the contract's own wording and rejects an unknown {placeholder}.
+- The preview route renders the agreement's address and prices.
+- Accepting a contract activates a draft agreement and leaves an active or ended one as it is; an unknown or unchanged status is refused.
+- Save sent copy makes a real PDF, stores and records it, names it `Maintenance Contract for {street} {year} V{n}.pdf` and marks a draft contract sent; deleting the agreement or the client removes the contracts and their stored files.
+- Deleting a contract removes its saved-PDF rows and opens the agreement; an accepted contract can't be deleted, and neither can an agreement with one (`deleteAgreement`). Contracts made at the same moment get different versions. The client delete confirmation counts the client's contracts (`clientUsage`). A saved PDF must belong to exactly one estimate, invoice or contract (migration 009 CHECK).
+- Built in `tests/integration/contracts.int.test.ts`. The contract itself (pricing lines, timeline, calendar, wording, HTML, the 702 Orange St numbers and calendar) is unit tested in `lib/contracts/*.test.ts`.
+
 ## 7. End-to-end tests (stage 4, last)
 
 Playwright against `next dev` or a build pointed at the test project. Start each flow from a clean database. Keep to five flows:
@@ -184,6 +192,7 @@ Plus a **smoke test:** every route returns 200 with an empty database (the `/cli
 - Colour contrast of the Last Contact cells.
 - Anything involving the client's real Supabase project.
 - Estimate and invoice PDFs (Phase 6a): they match Robbie's V4 examples (the 1061 estimate on one page), the logo fits the blue band, a long document breaks across pages cleanly, the downloaded file name follows his style, and the Download PDF, Save sent copy and Saved PDFs links work on the estimate, invoice, client and project pages.
+- Contract PDFs (Phase 6b): the 702 Orange St contract matches Robbie's (logo on pages 1 and 2, the footer with page number and terms on every page, the calendar page with the 18 visit dates highlighted), an agreement spanning two years gets two calendar pages, and the buttons on the contract, agreement and client pages work.
 
 ## 9. Build order and exit criteria
 

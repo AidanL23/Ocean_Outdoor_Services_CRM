@@ -7,7 +7,7 @@ import { documentFileName } from "./file-name";
 import { renderDocumentHtml } from "./render";
 
 /** The company logo as a data: URI, so the document needs nothing else to show it. */
-async function logoDataUri(path: string | null): Promise<string | null> {
+export async function logoDataUri(path: string | null): Promise<string | null> {
   if (!path) return null;
   const { data, error } = await supabase.storage.from("branding").download(path);
   if (error) return null;

@@ -18,6 +18,8 @@ import {
   parseDocumentSettingsForm,
 } from "@/lib/company/profile";
 import { parseWordingSettingsForm } from "@/lib/documents/input";
+import { parseContractWordingForm } from "@/lib/contracts/input";
+import { CONTRACT_WORDING_FIELDS, settingsColumn } from "@/lib/contracts/wording";
 
 export type ThresholdsFormState = { error: string | null; saved: boolean };
 
@@ -193,6 +195,27 @@ export async function saveWordingSettings(
 
   revalidatePath("/settings");
   revalidatePath("/invoices/new");
+  return { error: null, saved: true };
+}
+
+/** The standard contract wording (Phase 6b), copied to each new contract. */
+export async function saveContractWording(
+  _prev: SettingsFormState,
+  formData: FormData
+): Promise<SettingsFormState> {
+  const parsed = parseContractWordingForm(formData, { settings: true });
+  if (!parsed.ok) return { error: parsed.error, saved: false };
+
+  const columns = Object.fromEntries(
+    CONTRACT_WORDING_FIELDS.map(({ name }) => [settingsColumn(name), parsed.value[name]])
+  );
+  const { error } = await supabase
+    .from("app_settings")
+    .update({ ...columns, updated_at: new Date().toISOString() })
+    .eq("id", true);
+  if (error) return { error: error.message, saved: false };
+
+  revalidatePath("/settings");
   return { error: null, saved: true };
 }
 

@@ -123,7 +123,7 @@ export async function makeExtra(agreementId: string) {
 
 /** The row, or null if it's gone. */
 export async function findRow(
-  table: "clients" | "properties" | "jobs" | "activity_logs" | "invoices" | "invoice_line_items" | "service_agreements" | "agreement_visits",
+  table: "clients" | "properties" | "jobs" | "activity_logs" | "invoices" | "invoice_line_items" | "service_agreements" | "agreement_visits" | "agreement_contracts",
   id: string
 ) {
   const { data, error } = await supabase.from(table).select("*").eq("id", id).maybeSingle();
