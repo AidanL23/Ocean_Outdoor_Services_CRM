@@ -27,6 +27,8 @@ export function NewInvoiceForm({
     due_date: string;
     due_days: number;
     tax_rate: number;
+    /** The invoice message from settings. */
+    message: string;
   };
 }) {
   const [clientId, setClientId] = useState(defaults.client_id);
@@ -123,7 +125,7 @@ export function NewInvoiceForm({
       </FieldGroup>
       <FieldGroup>
         <Label htmlFor="message">Message</Label>
-        <Textarea id="message" name="message" rows={2} defaultValue={v?.message ?? "Thank you for working with us!"} />
+        <Textarea id="message" name="message" rows={2} defaultValue={v?.message ?? defaults.message} />
       </FieldGroup>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending}>

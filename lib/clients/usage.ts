@@ -17,10 +17,15 @@ export async function propertyUsage(propertyId: string) {
   return { jobs: count(jobs), agreements: count(agreements) };
 }
 
-/** What deleting a client would remove, or block it (invoices). For the confirmation. */
+/**
+ * What deleting a client would remove, or block it (invoices, or a payment on an estimate:
+ * migration 008's delete_client). For the confirmation.
+ */
 export async function clientUsage(clientId: string) {
-  const [invoices, properties, jobs, notes, agreements] = await Promise.all([
-    supabase.from("invoices").select("id", head).eq("client_id", clientId),
+  const [invoices, estimates, estimatePayments, properties, jobs, notes, agreements] = await Promise.all([
+    supabase.from("invoices").select("id", head).eq("client_id", clientId).eq("document_type", "invoice"),
+    supabase.from("invoices").select("id", head).eq("client_id", clientId).eq("document_type", "estimate"),
+    supabase.from("payments").select("id, invoices!inner(client_id)", head).eq("invoices.client_id", clientId),
     supabase.from("properties").select("id", head).eq("client_id", clientId),
     supabase.from("jobs").select("id", head).eq("client_id", clientId),
     supabase.from("activity_logs").select("id", head).eq("client_id", clientId),
@@ -28,6 +33,9 @@ export async function clientUsage(clientId: string) {
   ]);
   return {
     invoices: count(invoices),
+    estimates: count(estimates),
+    // With no invoices, every payment is on an estimate.
+    estimatePayments: count(estimatePayments),
     properties: count(properties),
     jobs: count(jobs),
     notes: count(notes),

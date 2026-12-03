@@ -143,13 +143,16 @@ function LineItemFields({
   prefix,
   item,
   values,
+  defaultAction = "Hours",
 }: {
   prefix: string;
   item?: LineItemValues;
   /** What was submitted, after an error. */
   values?: Record<string, string>;
+  /** A new line's action; "" for none (estimates, whose lines are lump sums). */
+  defaultAction?: string;
 }) {
-  const action = values?.action ?? item?.action ?? "Hours";
+  const action = values?.action ?? (item ? item.action ?? "" : defaultAction);
   return (
     <>
       <div>
@@ -164,7 +167,8 @@ function LineItemFields({
         <Label htmlFor={`${prefix}_action`}>Action</Label>
         <Select id={`${prefix}_action`} name="action" defaultValue={action}>
           {/* Keep an older value that isn't in the list. */}
-          {[...new Set([...ACTIONS, action])].map((a) => (
+          <option value="">—</option>
+          {[...new Set([...ACTIONS, action])].filter(Boolean).map((a) => (
             <option key={a} value={a}>
               {a}
             </option>
@@ -202,14 +206,14 @@ function LineItemFields({
   );
 }
 
-export function AddLineItemForm({ invoiceId }: { invoiceId: string }) {
+export function AddLineItemForm({ invoiceId, defaultAction }: { invoiceId: string; defaultAction?: string }) {
   const [state, formAction, pending] = useActionState(
     (prev: KeptState, formData: FormData) => keepOnError(addLineItem(invoiceId, prev, formData), formData),
     initial
   );
   return (
     <form action={formAction} className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-      <LineItemFields prefix="new" values={state.values} />
+      <LineItemFields prefix="new" values={state.values} defaultAction={defaultAction} />
       <div className="col-span-full flex items-center gap-3">
         <Button type="submit" variant="secondary" disabled={pending}>
           {pending ? "Adding…" : "Add Line Item"}

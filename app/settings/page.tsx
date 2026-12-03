@@ -6,7 +6,7 @@ import {
   getServiceTasks,
   getServiceTypes,
 } from "@/lib/settings";
-import { CompanyProfileForm, DocumentSettingsForm, LogoForm } from "./company-forms";
+import { CompanyProfileForm, DocumentSettingsForm, LogoForm, WordingSettingsForm } from "./company-forms";
 import { ThresholdsForm } from "./thresholds-form";
 import { ExtraServicesList, ServiceTasksList, ServiceTypesList } from "./service-lists";
 import { saveExtraService, saveServiceTask, saveServiceType } from "./actions";
@@ -29,8 +29,8 @@ export default async function SettingsPage() {
         <Card>
           <CardTitle>Company</CardTitle>
           <p className="mb-4 text-sm text-gray-600">
-            Shown in the header of every page, and on estimates, invoices and contracts once they
-            become PDFs.
+            Shown in the header of every page and on estimates and invoices. The payment
+            instructions are copied to each new estimate and invoice as its payment method line.
           </p>
           <CompanyProfileForm settings={company} />
         </Card>
@@ -50,6 +50,17 @@ export default async function SettingsPage() {
             number. The next numbers can&apos;t go back to a number already used.
           </p>
           <DocumentSettingsForm settings={company} />
+        </Card>
+
+        <Card>
+          <CardTitle>Standard wording</CardTitle>
+          <p className="mb-4 text-sm text-gray-600">
+            Copied to each new estimate or invoice, where it can be changed for that document.
+            Changing it here doesn&apos;t change documents already made. The payment method line
+            comes from the payment instructions above (write them to follow &quot;send the deposit
+            by …&quot;, e.g. &quot;Zelle to you@example.com&quot;).
+          </p>
+          <WordingSettingsForm settings={company} />
         </Card>
 
         <Card>

@@ -4,12 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase/server";
 import { isInvoiceLocked } from "@/lib/invoices/status";
-import {
-  parseInvoiceDetailsForm,
-  parseInvoiceHeaderForm,
-  parseLineItemForm,
-  parseStatusChangeForm,
-} from "@/lib/invoices/input";
+import { getCompanySettings } from "@/lib/settings";
+import { parseInvoiceHeaderForm, parseLineItemForm, parseStatusChangeForm } from "@/lib/invoices/input";
 
 /** Result of an invoice form: an error to show, or saved. */
 export type InvoiceFormState = { error: string | null; saved?: boolean };
@@ -27,33 +23,48 @@ export async function createInvoice(_prev: InvoiceFormState, formData: FormData)
   if (!parsed.ok) return failed(parsed.error);
   const invoice = parsed.value;
 
+  // The title and summary start as the project's; the payment method line comes from settings.
+  let job: { title: string; scope_of_work: string | null } | null = null;
   if (invoice.job_id) {
     try {
-      await checkJobOfClient(invoice.job_id, invoice.client_id);
+      job = await jobOfClient(invoice.job_id, invoice.client_id);
     } catch (e) {
       return failed(e instanceof Error ? e.message : String(e));
     }
   }
+  const settings = await getCompanySettings();
 
-  const { data, error } = await supabase.from("invoices").insert(invoice).select("id").single();
+  const { data, error } = await supabase
+    .from("invoices")
+    .insert({
+      ...invoice,
+      document_type: "invoice",
+      title: job?.title ?? null,
+      summary: job?.scope_of_work ?? null,
+      payment_method_text: settings.payment_instructions || null,
+    })
+    .select("id")
+    .single();
   if (error) return failed(error.message);
 
   revalidatePath("/");
   revalidatePath("/invoices");
   revalidatePath(`/clients/${invoice.client_id}`);
+  if (invoice.job_id) revalidatePath(`/projects/${invoice.job_id}`);
   redirect(`/invoices/${data.id}`);
 }
 
-/** Throws unless the job belongs to the client: an invoice's job is one of its client's. */
-async function checkJobOfClient(jobId: string, clientId: string) {
+/** The job, if it belongs to the client (an invoice's job is one of its client's); throws otherwise. */
+async function jobOfClient(jobId: string, clientId: string) {
   const { data, error } = await supabase
     .from("jobs")
-    .select("id")
+    .select("title, scope_of_work")
     .eq("id", jobId)
     .eq("client_id", clientId)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("That project belongs to another client. Choose one of this client's projects, or none.");
+  return data;
 }
 
 /** The invoice's status and client, or why it can't be changed (missing or void). */
@@ -74,35 +85,15 @@ async function editableInvoice(
 function revalidateInvoice(invoiceId: string, clientIds: (string | null)[]) {
   revalidatePath("/");
   revalidatePath("/invoices");
-  revalidatePath(`/invoices/${invoiceId}`);
+  revalidateLines(invoiceId);
   for (const id of new Set(clientIds)) if (id) revalidatePath(`/clients/${id}`);
 }
 
-/** Editing the header: dates, tax rate and message (not the client or project). Not on a void invoice. */
-export async function updateInvoice(
-  invoiceId: string,
-  _prev: InvoiceFormState,
-  formData: FormData
-): Promise<InvoiceFormState> {
-  const found = await editableInvoice(invoiceId);
-  if ("error" in found) return failed(found.error);
-  const parsed = parseInvoiceDetailsForm(formData);
-  if (!parsed.ok) return failed(parsed.error);
-  const header = parsed.value;
-
-  // Only if its status didn't change meanwhile, so a just-voided invoice isn't edited.
-  const { data, error } = await supabase
-    .from("invoices")
-    .update(header)
-    .eq("id", invoiceId)
-    .eq("status", found.invoice.status)
-    .select("id")
-    .maybeSingle();
-  if (error) return failed(error.message);
-  if (!data) return failed("This invoice was just changed. Reload the page.");
-
-  revalidateInvoice(invoiceId, [found.invoice.client_id]);
-  redirect(`/invoices/${invoiceId}`);
+/** An estimate's or invoice's page, after its lines change (both share the line items). */
+function revalidateLines(documentId: string) {
+  revalidatePath(`/invoices/${documentId}`);
+  revalidatePath(`/estimates/${documentId}`);
+  revalidatePath("/estimates");
 }
 
 /**
@@ -116,11 +107,12 @@ export async function changeInvoiceStatus(
 ): Promise<InvoiceFormState> {
   const { data: current, error: loadError } = await supabase
     .from("invoices")
-    .select("status, client_id")
+    .select("status, client_id, document_type")
     .eq("id", invoiceId)
     .maybeSingle();
   if (loadError) return failed(loadError.message);
   if (!current) return failed("This invoice no longer exists.");
+  if (current.document_type !== "invoice") return failed("This is an estimate, not an invoice.");
 
   const parsed = parseStatusChangeForm(formData, current.status);
   if (!parsed.ok) return failed(parsed.error);
@@ -155,7 +147,7 @@ export async function addLineItem(
     .insert({ invoice_id: invoiceId, ...parsed.value });
   if (error) return failed(error.message);
 
-  revalidatePath(`/invoices/${invoiceId}`);
+  revalidateLines(invoiceId);
   return SAVED;
 }
 
@@ -180,7 +172,7 @@ export async function updateLineItem(
   if (error) return failed(error.message);
   if (!data) return failed("This line no longer exists. Reload the page.");
 
-  revalidatePath(`/invoices/${invoiceId}`);
+  revalidateLines(invoiceId);
   return SAVED;
 }
 
@@ -197,5 +189,5 @@ export async function deleteLineItem(invoiceId: string, lineItemId: string) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/invoices/${invoiceId}`);
+  revalidateLines(invoiceId);
 }

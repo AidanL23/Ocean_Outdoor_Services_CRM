@@ -1,6 +1,6 @@
 # Robbie CRM — Test Plan (Phases 1–4)
 
-Status: **stage 1 (unit tests) done** — Vitest is set up (`npm test`), covering `lib/invoices/calc.ts`, `lib/invoices/format.ts`, `lib/clients/status.ts`, (Phase 2) `lib/contact/last-contact.ts` and (Phases 3a–3b) `lib/agreements/*`. Gap G1 is recorded as an `it.fails` test in `calc.test.ts`. **Stage 3 (integration) started in Phase 4:** the test project, safety guard and `npm run test:int` are in place, with a first client test in `tests/integration/`. Stage 4 (E2E) not started.
+Status: **stage 1 (unit tests) done** — Vitest is set up (`npm test`), covering `lib/invoices/calc.ts`, `lib/invoices/format.ts`, `lib/clients/status.ts`, (Phase 2) `lib/contact/last-contact.ts` and (Phases 3a–3b) `lib/agreements/*`. Gap G1 was recorded as an `it.fails` test in `calc.test.ts` until Phase 6a fixed it (`lib/documents/totals.test.ts`). **Stage 3 (integration) started in Phase 4:** the test project, safety guard and `npm run test:int` are in place, with a first client test in `tests/integration/`. Stage 4 (E2E) not started.
 
 Phases 1, 2, 3a, 3b and 4 are built.
 
@@ -41,12 +41,12 @@ These are the first things tests should pin down, and some are likely bugs.
 
 | # | Where | Observation | Suggested test or fix |
 |---|---|---|---|
-| G1 | `lib/invoices/calc.ts` | No rounding to cents. Tax and discounts are floating-point and unrounded. The document shows each line rounded, so displayed lines can add up to a different total than shown. | Unit tests with awkward values (e.g. 3 × 19.99 with 7% tax, 33.33% discount). Decide a rounding rule, then lock it in. |
+| G1 | `lib/invoices/calc.ts` | No rounding to cents. Tax and discounts are floating-point and unrounded. The document shows each line rounded, so displayed lines can add up to a different total than shown. | **Fixed in Phase 6a:** estimates and invoices use `documentTotals` (`lib/documents/totals.ts`), which rounds each line to cents before adding them up, then rounds tax and totals to cents, so the lines shown add up to the total shown. Unit tests. |
 | G2 | `app/invoices/actions.ts` `createInvoice` | `Number("")` is 0, so a blank tax-rate field silently means 0% tax. A non-number gives NaN. | **Fixed in Phase 5:** creating and editing an invoice reject a blank, non-numeric or out-of-range tax rate (`parseInvoiceDetailsForm`); the New Invoice form starts at the default tax rate from settings. Unit and integration tests. |
 | G3 | `addLineItem` | `qty`, `unit_price`, `discount_pct` are not validated. NaN, negatives and discounts over 100 are accepted. | **Fixed in Phase 4:** `parseLineItemForm` (qty above 0, price 0 or more with at most 2 decimals, discount 0–100). Unit and integration tests. |
 | G4 | `updateInvoiceStatus` | Accepts any string. `invoices.status` has no CHECK constraint. Phase 4 adds `void`. | **Fixed in Phase 4:** replaced by `changeInvoiceStatus` with the rules in `lib/invoices/status.ts`; migration 005 adds the CHECK. |
 | G5 | `deleteLineItem` | Does not check the line belongs to the invoice passed in. | **Fixed in Phase 4:** delete and edit match on both ids. Integration test. |
-| G6 | `lib/invoices/generate.ts` | Address split on the first comma. A job with no property gives a blank address. | Unit test `splitAddress` edge cases; integration test an invoice with no job. |
+| G6 | `lib/invoices/format.ts` `splitAddress` | Address split on the first comma. A job with no property gives a blank address. | Unit test `splitAddress` edge cases. Since Phase 6a an invoice with no project uses the client's first property (`lib/documents/load.ts`). |
 | G7 | Whole app | No authentication. Every server action is reachable by anyone who can reach the app. | Not testable yet. Flagged in brief Phase 6. Add an auth test when auth exists. |
 
 ## 5. Unit tests (stage 1)
@@ -157,10 +157,14 @@ Run server actions and queries against the test project.
 - Settings: a next P or M number at or below one already used is refused, by the database itself (migration 007, so no row limit or timing gap); a settings form left open while numbers were used saves its other fields without moving a next number back; the company profile saves and shows in the header; a logo uploads to the private `branding` bucket, and removing it deletes the file; a non-image logo is refused.
 - Built in `tests/integration/numbering.int.test.ts` (and the G2 cases in `edits.int.test.ts`).
 
-**Invoice document**
-- `generateInvoiceDocx` returns a non-empty buffer and `invoice-<number>.docx` (e.g. `invoice-P1087.docx`) for: normal invoice; no job (blank address); zero line items; many lines; special characters (`&`, `<`, apostrophes) in names and descriptions.
-- Unzip the result and assert the key numbers and the client name appear in `word/document.xml`, and that no `{placeholder}` text is left.
-- The Round 1 header alignment task was dropped (Phase 6a replaces the Word template with PDFs).
+**Phase 6a (estimates, payments, documents)**
+- Estimates are drafts numbered after their project (P1087, P1087-2), share the number with the project's invoice, must belong to a project and can't take an invoice status (migration 008 CHECK and trigger).
+- Editing an estimate saves its allowance, deposit and wording, and rejects an unknown {placeholder}; an estimate can move to any status.
+- Create invoice from estimate copies the title, summary and lines, moves the deposit (as a deposit payment) to the invoice, links the estimate and marks it accepted; refused for a declined estimate, and a second time (one invoice per estimate). Once invoiced, the estimate takes no more payments (they go on the invoice).
+- Deleting an estimate deletes its lines; refused once it has a payment or an invoice was made from it. A project or client with only estimates can be deleted (estimates go with it), unless an estimate has a payment; a client with an invoice still can't. The client edit page's counts (`clientUsage`) match those rules.
+- Save sent copy makes a real PDF with the installed Edge or Chrome, stores it, records it, marks a draft estimate sent and keeps earlier copies; the stored-copy route serves it back as a PDF download; deleting the client removes the stored file. (Needs a Chromium-based browser where the tests run: GitHub's Ubuntu runners have Chrome.)
+- Built in `tests/integration/documents.int.test.ts`. The document itself (HTML and its numbers, the 1061 estimate and invoice) is unit tested in `lib/documents/*.test.ts`. What the PDF looks like, and the buttons on the pages, are checked by hand (section 8).
+- The Round 1 header alignment task was dropped (Phase 6a replaced the Word template with PDFs).
 
 ## 7. End-to-end tests (stage 4, last)
 
@@ -168,7 +172,7 @@ Playwright against `next dev` or a build pointed at the test project. Start each
 
 1. **Client lifecycle:** create a client (defaults to Lead) → edit status → appears under the right filter chip → refresh keeps the filter.
 2. **Filter and dashboard:** with one client per status, each chip shows the right rows and counts; the dashboard card equals the number of active clients.
-3. **Project to invoice:** create a property and project → create an invoice with two line items → totals on screen match the expected values → download the `.docx` and check it opens.
+3. **Project to invoice:** create a property and project → create an estimate with two lines → create the invoice from it → totals on screen match the expected values → download the PDF and check it opens.
 4. **Last Contact (Phase 2):** add a note on a client and on a project → the list shows "today" with the right colour → change the thresholds on `/settings` → the colour changes.
 5. **Deletes (Phase 4):** blocked client delete shows the message; confirmed delete of a test client removes it; void and delete an invoice, each behind its confirmation.
 
@@ -179,6 +183,7 @@ Plus a **smoke test:** every route returns 200 with an empty database (the `/cli
 - The logo and company name in the page header (Phase 5): a wide, tall and small logo all fit.
 - Colour contrast of the Last Contact cells.
 - Anything involving the client's real Supabase project.
+- Estimate and invoice PDFs (Phase 6a): they match Robbie's V4 examples (the 1061 estimate on one page), the logo fits the blue band, a long document breaks across pages cleanly, the downloaded file name follows his style, and the Download PDF, Save sent copy and Saved PDFs links work on the estimate, invoice, client and project pages.
 
 ## 9. Build order and exit criteria
 
@@ -195,7 +200,7 @@ Run lint, build and the unit tests before every commit. Run integration tests be
 
 ## 10. Open items
 
-- Rounding rule for money (G1). ~~Tax-rate validation (G2)~~ fixed in Phase 5.
+- ~~Rounding rule for money (G1)~~ fixed in Phase 6a. ~~Tax-rate validation (G2)~~ fixed in Phase 5.
 - Which `invoices.status` values are allowed (G4).
 - ~~Name and project ref of the second Supabase project, to put in the safety allow-list.~~ Done: `hhuurggodtlqfjqnowzo`, in `tests/integration/guard.ts`.
 - ~~Whether to run tests automatically on push (GitHub Actions) once the repo is hosted.~~ Decided: yes. Unit tests, lint and build run in CI (see section 9).

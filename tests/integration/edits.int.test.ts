@@ -6,9 +6,9 @@ import {
   changeInvoiceStatus,
   createInvoice,
   deleteLineItem,
-  updateInvoice,
   updateLineItem,
 } from "@/app/invoices/actions";
+import { updateDocument } from "@/app/documents/actions";
 import { supabase } from "@/lib/supabase/server";
 import { expectRedirect, setupTestData } from "./helpers";
 import {
@@ -110,7 +110,7 @@ describe("invoice status", () => {
 
     expect((await changeInvoiceStatus(invoiceId, noPrev, form({ status: "unpaid" }))).error).toMatch(/void/);
     const header = form({ client_id: clientId, invoice_date: "2026-11-30", tax_rate: "0" });
-    expect((await updateInvoice(invoiceId, noPrev, header)).error).toMatch(/void/);
+    expect((await updateDocument(invoiceId, noPrev, header)).error).toMatch(/void/);
     const line = form({ description: "New", qty: "1", unit_price: "5" });
     expect((await addLineItem(invoiceId, noPrev, line)).error).toMatch(/void/);
     expect((await updateLineItem(invoiceId, lineId, noPrev, line)).error).toMatch(/void/);
@@ -158,7 +158,7 @@ describe("invoice header", () => {
     const invoiceId = await makeInvoice(clientId, { job_id: jobId });
 
     const url = await expectRedirect(
-      updateInvoice(
+      updateDocument(
         invoiceId,
         noPrev,
         form({
@@ -187,7 +187,7 @@ describe("invoice header", () => {
   it("rejects a blank tax rate instead of saving 0% (gap G2)", async () => {
     const clientId = await makeClient(t.name("Header tax"));
     const invoiceId = await makeInvoice(clientId);
-    const result = await updateInvoice(invoiceId, noPrev, form({ invoice_date: "2026-11-01", tax_rate: "" }));
+    const result = await updateDocument(invoiceId, noPrev, form({ invoice_date: "2026-11-01", tax_rate: "" }));
     expect(result.error).toMatch(/tax rate/);
   });
 });

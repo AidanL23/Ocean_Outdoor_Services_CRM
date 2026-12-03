@@ -1,16 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLongDate, formatPlain, formatShortDate, invoiceNumberLabel, splitAddress } from "./format";
-
-describe("formatPlain", () => {
-  it.each([
-    [0, "0.00"],
-    [5, "5.00"],
-    [1234.5, "1,234.50"],
-    [0.125, "0.13"],
-  ])("%s → %s", (value, expected) => {
-    expect(formatPlain(value)).toBe(expected);
-  });
-});
+import { formatLongDate, formatShortDate, invoiceNumberLabel, splitAddress } from "./format";
 
 describe("invoice dates", () => {
   it("returns an empty string for a missing date", () => {

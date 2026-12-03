@@ -17,6 +17,7 @@ import {
   parseCompanyProfileForm,
   parseDocumentSettingsForm,
 } from "@/lib/company/profile";
+import { parseWordingSettingsForm } from "@/lib/documents/input";
 
 export type ThresholdsFormState = { error: string | null; saved: boolean };
 
@@ -168,6 +169,25 @@ export async function saveDocumentSettings(
   const { error } = await supabase
     .from("app_settings")
     .update({ ...documentSettingsChanges(parsed.value, formData), updated_at: new Date().toISOString() })
+    .eq("id", true);
+  if (error) return { error: error.message, saved: false };
+
+  revalidatePath("/settings");
+  revalidatePath("/invoices/new");
+  return { error: null, saved: true };
+}
+
+/** The standard wording copied to new estimates and invoices (migration 008). */
+export async function saveWordingSettings(
+  _prev: SettingsFormState,
+  formData: FormData
+): Promise<SettingsFormState> {
+  const parsed = parseWordingSettingsForm(formData);
+  if (!parsed.ok) return { error: parsed.error, saved: false };
+
+  const { error } = await supabase
+    .from("app_settings")
+    .update({ ...parsed.value, updated_at: new Date().toISOString() })
     .eq("id", true);
   if (error) return { error: error.message, saved: false };
 
