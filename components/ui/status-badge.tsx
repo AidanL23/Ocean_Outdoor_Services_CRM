@@ -1,28 +1,31 @@
 import { cn } from "@/lib/utils";
+import { TONE } from "@/lib/badge-tones";
 import { CLIENT_STATUSES } from "@/lib/clients/status";
 import { AGREEMENT_STATUSES, VISIT_STATUSES } from "@/lib/agreements/constants";
 
-const badgeClasses = "inline-block rounded-full px-2.5 py-0.5 text-xs font-medium";
-const fallbackColor = "bg-gray-100 text-gray-600";
+const badgeClasses = "inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold";
+
+const { green: GREEN, amber: AMBER, blue: BLUE, red: RED, grey: GREY } = TONE;
+const fallbackColor = GREY;
 
 // Job and invoice statuses. Client statuses live in lib/clients/status.ts.
 const colorMap: Record<string, string> = {
-  estimate: "bg-amber-100 text-amber-800",
-  scheduled: "bg-blue-100 text-blue-800",
-  in_progress: "bg-indigo-100 text-indigo-800",
-  completed: "bg-emerald-100 text-emerald-800",
-  invoiced: "bg-purple-100 text-purple-800",
-  archived: "bg-gray-100 text-gray-600",
-  unpaid: "bg-amber-100 text-amber-800",
-  paid: "bg-emerald-100 text-emerald-800",
-  void: "bg-gray-200 text-gray-700 line-through",
-  uncollectible: "bg-red-100 text-red-800",
+  estimate: AMBER,
+  scheduled: BLUE,
+  in_progress: BLUE,
+  completed: GREY,
+  invoiced: GREY,
+  archived: GREY,
+  unpaid: AMBER,
+  paid: GREEN,
+  void: `${GREY} line-through`,
+  uncollectible: RED,
   // Estimates (lib/invoices/status.ts)
-  draft: "bg-gray-100 text-gray-700",
-  sent: "bg-blue-100 text-blue-800",
-  accepted: "bg-emerald-100 text-emerald-800",
-  declined: "bg-red-100 text-red-800",
-  expired: "bg-amber-100 text-amber-800",
+  draft: GREY,
+  sent: BLUE,
+  accepted: GREEN,
+  declined: RED,
+  expired: AMBER,
 };
 
 export function StatusBadge({ status }: { status: string | null }) {

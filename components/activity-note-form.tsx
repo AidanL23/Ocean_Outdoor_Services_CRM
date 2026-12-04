@@ -70,8 +70,6 @@ export function ActivityNoteFormFields({ action, defaultContactDate, maxContactD
   );
 }
 
-const small = "px-2 py-1 text-xs";
-
 /**
  * One saved note with Edit (inline form) and Delete (behind a confirmation).
  * `meta` is the author and date line, worked out on the server.
@@ -106,7 +104,7 @@ export function EditableNote({
         <div className="flex items-start justify-between gap-2">
           <div>{note.content}</div>
           <div className="flex shrink-0 gap-1">
-            <Button type="button" variant="ghost" className={small} onClick={() => setEditing(true)}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
               Edit
             </Button>
             <ConfirmButton
@@ -114,7 +112,7 @@ export function EditableNote({
               label="Delete"
               question="Delete this note?"
               confirmLabel="Delete note"
-              className={small}
+              size="sm"
             />
           </div>
         </div>

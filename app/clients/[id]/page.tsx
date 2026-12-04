@@ -135,7 +135,7 @@ export default async function ClientDetailPage({
                   </div>
                   <Link
                     href={`/clients/${client.id}/properties/${p.id}/edit`}
-                    className="text-emerald-700 hover:underline"
+                    className="text-primary hover:underline"
                   >
                     Edit
                   </Link>
@@ -169,7 +169,7 @@ export default async function ClientDetailPage({
                   <div>
                     <Link
                       href={`/agreements/${a.id}`}
-                      className="font-medium text-emerald-700 hover:underline"
+                      className="font-medium text-primary hover:underline"
                     >
                       {a.service_types?.name ?? "Agreement"}
                     </Link>{" "}
@@ -203,7 +203,7 @@ export default async function ClientDetailPage({
                 <li key={job.id} className="flex items-center justify-between text-sm">
                   <Link
                     href={`/projects/${job.id}`}
-                    className="font-medium text-emerald-700 hover:underline"
+                    className="font-medium text-primary hover:underline"
                   >
                     <span className="text-gray-500">{projectNumberLabel(job.project_number)}</span> {job.title}
                   </Link>
@@ -225,7 +225,7 @@ export default async function ClientDetailPage({
             {estimates.length > 0 ? (
               estimates.map((est) => (
                 <li key={est.id} className="flex items-center justify-between gap-2 text-sm">
-                  <Link href={`/estimates/${est.id}`} className="font-medium text-emerald-700 hover:underline">
+                  <Link href={`/estimates/${est.id}`} className="font-medium text-primary hover:underline">
                     {invoiceNumberLabel(est.number)}
                     {est.title && <span className="font-normal text-gray-600"> {est.title}</span>}
                   </Link>
@@ -246,7 +246,7 @@ export default async function ClientDetailPage({
                 <li key={inv.id} className="flex items-center justify-between text-sm">
                   <Link
                     href={`/invoices/${inv.id}`}
-                    className="font-medium text-emerald-700 hover:underline"
+                    className="font-medium text-primary hover:underline"
                   >
                     {invoiceNumberLabel(inv.number)}
                   </Link>

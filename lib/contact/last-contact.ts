@@ -1,6 +1,8 @@
 // Last Contact: day counting, colour thresholds and contact-date parsing.
 // Pure functions (time zone and "now" are passed in) so they can be unit tested.
 
+import { TONE } from "@/lib/badge-tones";
+
 export type ContactThresholds = {
   /** Green while days since last contact is at most this. */
   greenDays: number;
@@ -14,10 +16,10 @@ export const DEFAULT_CONTACT_THRESHOLDS: ContactThresholds = { greenDays: 14, ye
 const MAX_THRESHOLD_DAYS = 3650;
 
 export const CONTACT_LEVELS = {
-  green: { label: "Recent", cell: "bg-emerald-100 text-emerald-900" },
-  yellow: { label: "Due soon", cell: "bg-amber-100 text-amber-900" },
-  red: { label: "Overdue", cell: "bg-red-100 text-red-900" },
-  never: { label: "Never contacted", cell: "bg-gray-100 text-gray-500" },
+  green: { label: "Recent", cell: TONE.green },
+  yellow: { label: "Due soon", cell: TONE.amber },
+  red: { label: "Overdue", cell: TONE.red },
+  never: { label: "Never contacted", cell: "bg-slate-100 text-slate-600" },
 } as const;
 
 export type ContactLevel = keyof typeof CONTACT_LEVELS;
@@ -127,7 +129,7 @@ export function formatContactDateTime(instant: Date | string, timeZone: string):
 }
 
 /** Neutral colour for clients whose contact isn't tracked (Declined, Past). */
-export const UNTRACKED_CONTACT_CELL = "bg-gray-50 text-gray-600";
+export const UNTRACKED_CONTACT_CELL = "bg-slate-50 text-slate-600";
 
 /**
  * Everything the list cell and the detail-page badge need to show.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonSize } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 /**
@@ -13,20 +13,20 @@ export function ConfirmButton({
   label,
   question,
   confirmLabel,
-  className,
+  size = "md",
 }: {
   action: (formData: FormData) => void | Promise<void>;
   label: string;
   question: string;
   confirmLabel: string;
-  /** For the first button, e.g. a smaller size. */
-  className?: string;
+  /** "sm" inside a row (Remove, Delete note). */
+  size?: ButtonSize;
 }) {
   const [asking, setAsking] = useState(false);
 
   if (!asking) {
     return (
-      <Button type="button" variant="secondary" className={className} onClick={() => setAsking(true)}>
+      <Button type="button" variant="quiet" size={size} onClick={() => setAsking(true)}>
         {label}
       </Button>
     );
@@ -37,11 +37,11 @@ export function ConfirmButton({
       action={action}
       role="alertdialog"
       aria-label={question}
-      className="flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-1.5"
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2"
     >
-      <span className="text-sm text-red-900">{question}</span>
-      <SubmitButton variant="danger">{confirmLabel}</SubmitButton>
-      <Button type="button" variant="ghost" onClick={() => setAsking(false)}>
+      <span className="text-sm font-semibold text-red-900">{question}</span>
+      <SubmitButton variant="danger" size={size}>{confirmLabel}</SubmitButton>
+      <Button type="button" variant="ghost" size={size} onClick={() => setAsking(false)}>
         Cancel
       </Button>
     </form>

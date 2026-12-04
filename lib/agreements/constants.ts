@@ -1,3 +1,5 @@
+import { TONE } from "@/lib/badge-tones";
+
 // Allowed values for service agreements. Keep in sync with the CHECK constraints in
 // supabase/migrations/003_service_agreements.sql and 004_visits_and_extras.sql.
 
@@ -9,17 +11,17 @@ export const BILLING_TYPES = [
 export type BillingType = (typeof BILLING_TYPES)[number]["value"];
 
 export const AGREEMENT_STATUSES = [
-  { value: "draft", label: "Draft", badge: "bg-amber-100 text-amber-800" },
-  { value: "active", label: "Active", badge: "bg-emerald-100 text-emerald-800" },
-  { value: "ended", label: "Ended", badge: "bg-gray-100 text-gray-600" },
+  { value: "draft", label: "Draft", badge: TONE.grey },
+  { value: "active", label: "Active", badge: TONE.green },
+  { value: "ended", label: "Ended", badge: TONE.grey },
 ] as const;
 
 export type AgreementStatus = (typeof AGREEMENT_STATUSES)[number]["value"];
 
 export const VISIT_STATUSES = [
-  { value: "planned", label: "Planned", badge: "bg-gray-100 text-gray-700" },
-  { value: "done", label: "Done", badge: "bg-emerald-100 text-emerald-800" },
-  { value: "skipped", label: "Skipped", badge: "bg-amber-100 text-amber-800" },
+  { value: "planned", label: "Planned", badge: TONE.grey },
+  { value: "done", label: "Done", badge: TONE.green },
+  { value: "skipped", label: "Skipped", badge: TONE.amber },
 ] as const;
 
 export type VisitStatus = (typeof VISIT_STATUSES)[number]["value"];

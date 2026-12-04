@@ -52,7 +52,7 @@ export default async function EstimatesPage() {
               return (
                 <Tr key={e.id}>
                   <Td>
-                    <Link href={`/estimates/${e.id}`} className="font-medium text-emerald-700 hover:underline">
+                    <Link href={`/estimates/${e.id}`} className="font-medium text-primary hover:underline">
                       {invoiceNumberLabel(e.number)}
                     </Link>
                   </Td>

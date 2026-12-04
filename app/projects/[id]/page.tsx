@@ -111,7 +111,7 @@ export default async function JobDetailPage({
             {documents.length > 0 ? (
               documents.map((d) => (
                 <li key={d.id} className="flex items-center justify-between text-sm">
-                  <Link href={documentPath(d.document_type, d.id)} className="font-medium text-emerald-700 hover:underline">
+                  <Link href={documentPath(d.document_type, d.id)} className="font-medium text-primary hover:underline">
                     {documentLabel(d.document_type)} {invoiceNumberLabel(d.number)}
                   </Link>
                   <StatusBadge status={d.status} />

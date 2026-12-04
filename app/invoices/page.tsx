@@ -55,7 +55,7 @@ export default async function InvoicesPage() {
                 <Td>
                   <Link
                     href={`/invoices/${inv.id}`}
-                    className="font-medium text-emerald-700 hover:underline"
+                    className="font-medium text-primary hover:underline"
                   >
                     {invoiceNumberLabel(inv.number)}
                   </Link>

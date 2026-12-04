@@ -50,8 +50,6 @@ const isFinal = (billed: BilledOn | undefined) => billed !== undefined && billed
 export type ExtraOption = { id: string; name: string; default_price: number | null };
 
 const initial: Kept<VisitFormState> = { error: null, saved: false };
-const small = "px-2 py-1 text-xs";
-
 /** One extra under a visit or in a month's list, with Remove behind a confirmation. */
 export function ExtraLine({ extra, showDate }: { extra: ExtraRow; showDate?: boolean }) {
   return (
@@ -73,7 +71,7 @@ export function ExtraLine({ extra, showDate }: { extra: ExtraRow; showDate?: boo
             label="Remove"
             question={`Remove ${extra.description} (${formatMoney(extra.price)})?`}
             confirmLabel="Remove extra"
-            className={small}
+            size="sm"
           />
         </span>
       )}
@@ -174,10 +172,10 @@ export function ExtraForm({
         <Input id={`extra_${prefix}_notes`} name="notes" defaultValue={state.values?.notes} />
       </div>
       <div className="mt-2 flex gap-2">
-        <Button type="submit" className={small} disabled={pending}>
+        <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Adding…" : "Add extra"}
         </Button>
-        <Button type="button" variant="ghost" className={small} onClick={onClose}>
+        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
           Cancel
         </Button>
       </div>
@@ -244,26 +242,26 @@ export function VisitItem({
                     type="submit"
                     name="status"
                     value="done"
-                    className={small}
+                    size="sm"
                     disabled={statusPending || future}
                   >
                     Done
                   </Button>
                 </span>
-                <Button type="submit" name="status" value="skipped" variant="secondary" className={small} disabled={statusPending}>
+                <Button type="submit" name="status" value="skipped" variant="secondary" size="sm" disabled={statusPending}>
                   Skip
                 </Button>
               </>
             ) : (
-              <Button type="submit" name="status" value="planned" variant="ghost" className={small} disabled={statusPending}>
+              <Button type="submit" name="status" value="planned" variant="ghost" size="sm" disabled={statusPending}>
                 Undo {visit.status === "done" ? "done" : "skip"}
               </Button>
             )}
           </form>
-          <Button type="button" variant="secondary" className={small} onClick={() => setMode(mode === "edit" ? "view" : "edit")}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setMode(mode === "edit" ? "view" : "edit")}>
             Edit
           </Button>
-          <Button type="button" variant="secondary" className={small} onClick={() => setMode(mode === "extra" ? "view" : "extra")}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setMode(mode === "extra" ? "view" : "extra")}>
             Add extra
           </Button>
           {visit.status === "planned" && !isFinal(visit.billed) && (
@@ -272,7 +270,7 @@ export function VisitItem({
               label="Remove"
               question={`Remove the visit on ${formatDate(visit.date)}?${extras.length > 0 ? " Its extras stay on the agreement." : ""}`}
               confirmLabel="Remove visit"
-              className={small}
+              size="sm"
             />
           )}
         </div>
@@ -300,10 +298,10 @@ export function VisitItem({
             </div>
           </div>
           <div className="mt-2 flex gap-2">
-            <Button type="submit" className={small} disabled={editPending}>
+            <Button type="submit" size="sm" disabled={editPending}>
               {editPending ? "Saving…" : "Save visit"}
             </Button>
-            <Button type="button" variant="ghost" className={small} onClick={() => setMode("view")}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setMode("view")}>
               Cancel
             </Button>
           </div>
@@ -387,10 +385,10 @@ export function AddVisitOrExtra({
             </div>
           </div>
           <div className="mt-2 flex gap-2">
-            <Button type="submit" className={small} disabled={pending}>
+            <Button type="submit" size="sm" disabled={pending}>
               {pending ? "Adding…" : "Add visit"}
             </Button>
-            <Button type="button" variant="ghost" className={small} onClick={() => setMode("none")}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setMode("none")}>
               Cancel
             </Button>
           </div>

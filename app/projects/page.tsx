@@ -52,7 +52,7 @@ export default async function JobsPage({
                 <Td>
                   <Link
                     href={`/projects/${job.id}`}
-                    className="font-medium text-emerald-700 hover:underline"
+                    className="font-medium text-primary hover:underline"
                   >
                     {job.title}
                   </Link>
@@ -71,7 +71,7 @@ export default async function JobsPage({
         <p className="mt-4 text-sm">
           <Link
             href={showArchived ? "/projects" : "/projects?archived=1"}
-            className="text-emerald-700 hover:underline"
+            className="text-primary hover:underline"
           >
             {showArchived ? "Hide archived projects" : `Show ${plural(archivedCount, "archived project")}`}
           </Link>

@@ -155,7 +155,7 @@ Run server actions and queries against the test project.
 - A project's invoices are P1087, P1087-2, P1087-3 (a void one keeps its number); an invoice with no project gets the next M number (since Phase 7, when finalised); an imported M number moves the next one past it.
 - An invoice's number, client and project can't change (database trigger); editing the header leaves them alone.
 - New and edited invoices reject a blank or invalid tax rate (G2).
-- Settings: a next P or M number at or below one already used is refused, by the database itself (migration 007, so no row limit or timing gap); a settings form left open while numbers were used saves its other fields without moving a next number back; the company profile saves and shows in the header; a logo uploads to the private `branding` bucket, and removing it deletes the file; a non-image logo is refused.
+- Settings: a next P or M number at or below one already used is refused, by the database itself (migration 007, so no row limit or timing gap); a settings form left open while numbers were used saves its other fields without moving a next number back; the company profile saves and shows in the side menu; a logo uploads to the private `branding` bucket, and removing it deletes the file; a non-image logo is refused.
 - Built in `tests/integration/numbering.int.test.ts` (and the G2 cases in `edits.int.test.ts`).
 
 **Phase 6a (estimates, payments, documents)**
@@ -202,12 +202,13 @@ Plus a **smoke test:** every route returns 200 with an empty database (the `/cli
 
 ## 8. Manual checks that stay manual
 
-- The logo and company name in the page header (Phase 5): a wide, tall and small logo all fit.
+- The logo and company name in the side menu (Phase 5; side menu since Phase 8a): a wide, tall and small logo all fit on its white plate.
 - Colour contrast of the Last Contact cells.
 - Anything involving the client's real Supabase project.
 - Estimate and invoice PDFs (Phase 6a): they match Robbie's V4 examples (the 1061 estimate on one page), the logo fits the blue band, a long document breaks across pages cleanly, the downloaded file name follows his style, and the Download PDF, Save sent copy and Saved PDFs links work on the estimate, invoice, client and project pages.
 - Page pattern (Phase 6b run 2): estimate, invoice and contract pages have the back link and one button row (Edit, Download PDF, Save sent copy, Mark as …, then Create invoice on an estimate); lines are added and changed on the edit page; the agreement page's Delete card says why when deleting isn't allowed.
 - Contract PDFs (Phase 6b): the 702 Orange St contract matches Robbie's (logo on pages 1 and 2, the footer with page number and terms on every page, the calendar page with the 18 visit dates highlighted), an agreement spanning two years gets two calendar pages, and the buttons on the contract, agreement and client pages work.
+- Look (Phase 8a): at browser widths 1280, 1366, 1440, 1536 and 1920px no page scrolls sideways or cuts anything off (wide tables scroll inside their box); the side menu highlights the section you're in; Tab shows a blue focus ring on every link, button and field; buttons and fields are at least 44px tall, except the 32px Edit and Remove buttons inside a row; Delete, Void and Mark uncollectible are quiet grey text and still ask first; agreement and contract pages highlight Clients; status badges use the five tones of the style list.
 - New and Edit Project offer only the chosen client's properties, and changing the client on New Project clears the property. Edit Project warns when the project is linked to a property that isn't its client's.
 
 ## 9. Build order and exit criteria

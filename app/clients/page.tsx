@@ -159,7 +159,7 @@ export default async function ClientsPage({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors",
                 selected
-                  ? "border-emerald-700 bg-emerald-700 text-white"
+                  ? "border-primary bg-primary text-white"
                   : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
               )}
             >
@@ -167,7 +167,7 @@ export default async function ClientsPage({
               <span
                 className={cn(
                   "rounded-full px-1.5 text-xs tabular-nums",
-                  selected ? "bg-emerald-800 text-emerald-50" : "bg-gray-100 text-gray-600"
+                  selected ? "bg-primary-hover text-white" : "bg-gray-100 text-gray-600"
                 )}
               >
                 {f.count}
@@ -189,7 +189,7 @@ export default async function ClientsPage({
               className={cn(
                 "rounded-full border px-2.5 py-0.5 font-medium transition-colors",
                 selected
-                  ? "border-emerald-700 bg-emerald-50 text-emerald-800"
+                  ? "border-primary bg-blue-50 text-primary-hover"
                   : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
               )}
             >
@@ -244,7 +244,7 @@ export default async function ClientsPage({
                 <Td>
                   <Link
                     href={`/clients/${client.id}`}
-                    className="font-medium text-emerald-700 hover:underline"
+                    className="font-medium text-primary hover:underline"
                   >
                     {client.name}
                   </Link>

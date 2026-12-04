@@ -29,7 +29,7 @@ export function EstimateStatusControls({ estimateId, status }: { estimateId: str
             name="status"
             value={s.value}
             variant="ghost"
-            className="px-2 py-1 text-xs"
+            size="sm"
             disabled={pending}
           >
             {s.label}
@@ -84,7 +84,7 @@ export function SaveSentCopyButton({ documentId, isDraftEstimate }: { documentId
       >
         {pending ? "Saving PDF…" : "Save sent copy"}
       </Button>
-      {state.saved && !pending && <p className="text-xs text-emerald-700">Saved.</p>}
+      {state.saved && !pending && <p className="text-xs text-green-800">Saved.</p>}
       <ErrorText error={state.error} />
     </form>
   );

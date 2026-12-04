@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 const controlClasses =
-  "w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-600";
+  "min-h-11 w-full rounded-lg border border-slate-500 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 disabled:bg-slate-100";
 
 export function Input({
   className,
@@ -21,7 +21,7 @@ export function Select({
   className,
   ...props
 }: React.ComponentProps<"select">) {
-  return <select className={cn(controlClasses, "bg-white", className)} {...props} />;
+  return <select className={cn(controlClasses, className)} {...props} />;
 }
 
 export function Label({
@@ -30,7 +30,7 @@ export function Label({
 }: React.ComponentProps<"label">) {
   return (
     <label
-      className={cn("mb-1 block text-sm font-medium text-gray-700", className)}
+      className={cn("mb-1 block text-sm font-semibold text-slate-900", className)}
       {...props}
     />
   );

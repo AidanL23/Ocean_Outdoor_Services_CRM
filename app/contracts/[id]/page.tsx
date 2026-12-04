@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
 import { Card, CardTitle } from "@/components/ui/card";
-import { LinkButton } from "@/components/ui/button";
+import { LinkButton, buttonClasses } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { SentDocuments } from "@/components/sent-documents";
@@ -53,7 +53,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
               address, and the page's server actions then post there and never finish. */}
           <a
             href={`/api/contracts/${id}/pdf?download=1`}
-            className="inline-flex items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50"
+            className={buttonClasses("secondary")}
           >
             Download PDF
           </a>

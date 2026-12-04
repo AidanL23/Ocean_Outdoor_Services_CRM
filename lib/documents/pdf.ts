@@ -3,7 +3,7 @@ import { existsSync } from "fs";
 import puppeteer from "puppeteer-core";
 
 // Where to look for a Chromium-based browser when CHROME_PATH isn't set. On Windows,
-// Microsoft Edge is always installed. The Phase 8 container installs Chromium and sets
+// Microsoft Edge is always installed. A server (e.g. a cloud container later) installs Chromium and sets
 // CHROME_PATH (or uses one of the Linux paths below).
 const CANDIDATES: Record<string, string[]> = {
   win32: [

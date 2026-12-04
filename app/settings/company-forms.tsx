@@ -44,7 +44,7 @@ function SaveRow({ state, label = "Save" }: { state: SettingsFormState; label?: 
         {state.error ? (
           <span className="text-red-700">{state.error}</span>
         ) : state.saved ? (
-          <span className="text-emerald-700">Saved.</span>
+          <span className="text-green-800">Saved.</span>
         ) : null}
       </p>
     </div>

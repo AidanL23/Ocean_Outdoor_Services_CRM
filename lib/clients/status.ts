@@ -1,11 +1,13 @@
+import { TONE } from "@/lib/badge-tones";
+
 // Single source of truth for client statuses. Keep in sync with the
 // clients_status_check constraint in supabase/migrations/001_client_status.sql.
 
 export const CLIENT_STATUSES = [
-  { value: "lead", label: "Lead", badge: "bg-blue-100 text-blue-800" },
-  { value: "active", label: "Active Client", badge: "bg-emerald-100 text-emerald-800" },
-  { value: "declined", label: "Declined", badge: "bg-red-100 text-red-800" },
-  { value: "past", label: "Past Client", badge: "bg-gray-100 text-gray-600" },
+  { value: "lead", label: "Lead", badge: TONE.blue },
+  { value: "active", label: "Active Client", badge: TONE.green },
+  { value: "declined", label: "Declined", badge: TONE.red },
+  { value: "past", label: "Past Client", badge: TONE.grey },
 ] as const;
 
 export type ClientStatus = (typeof CLIENT_STATUSES)[number]["value"];

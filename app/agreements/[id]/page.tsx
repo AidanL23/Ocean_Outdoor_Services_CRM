@@ -201,7 +201,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
           {a.renewed_from_id && (
             <p className="mt-3 text-sm text-gray-500">
               Renewed from{" "}
-              <Link href={`/agreements/${a.renewed_from_id}`} className="text-emerald-700 hover:underline">
+              <Link href={`/agreements/${a.renewed_from_id}`} className="text-primary hover:underline">
                 the previous agreement
               </Link>
               .
@@ -210,7 +210,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
           {renewals.map((r) => (
             <p key={r.id} className="mt-3 text-sm text-gray-500">
               Renewed as{" "}
-              <Link href={`/agreements/${r.id}`} className="text-emerald-700 hover:underline">
+              <Link href={`/agreements/${r.id}`} className="text-primary hover:underline">
                 the agreement from {formatDate(r.start_date)}
               </Link>{" "}
               ({r.status}).
@@ -244,7 +244,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
             <ul className="mb-4 space-y-2">
               {contracts.data.map((c) => (
                 <li key={c.id} className="flex items-center gap-3 text-sm">
-                  <Link href={`/contracts/${c.id}`} className="font-medium text-emerald-700 hover:underline">
+                  <Link href={`/contracts/${c.id}`} className="font-medium text-primary hover:underline">
                     Contract V{c.version}
                   </Link>
                   <StatusBadge status={c.status} />

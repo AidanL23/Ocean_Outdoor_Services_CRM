@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import { Nav } from "@/components/nav";
 import { getBranding } from "@/lib/settings";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+// Self-hosted by next/font: downloaded at build time, so the browser never calls Google.
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
@@ -31,14 +27,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-gray-50">
+    <html lang="en" className={`${inter.variable} h-full antialiased`}>
+      {/* Side menu on laptop screens; on a narrow window it sits above the page. */}
+      <body className="flex min-h-full flex-col font-sans text-sm leading-normal md:flex-row">
         <Nav />
-        <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">
-          {children}
+        <main className="min-w-0 flex-1 px-4 py-6 md:px-8">
+          <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>
       </body>
     </html>

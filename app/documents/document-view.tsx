@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
 import { Card, CardTitle } from "@/components/ui/card";
-import { LinkButton } from "@/components/ui/button";
+import { LinkButton, buttonClasses } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -135,7 +135,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
               address, and the page's server actions then post there and never finish. */}
           <a
             href={`/api/documents/${doc.id}/pdf?download=1`}
-            className="inline-flex items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50"
+            className={buttonClasses("secondary")}
           >
             Download PDF
           </a>
@@ -177,7 +177,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
             {madeInvoices.map((inv, i) => (
               <span key={inv.id}>
                 {i > 0 && ", "}
-                <Link href={`/invoices/${inv.id}`} className="text-emerald-700 hover:underline">
+                <Link href={`/invoices/${inv.id}`} className="text-primary hover:underline">
                   {invoiceNumberLabel(inv.number)}
                 </Link>
               </span>
@@ -209,7 +209,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
                       label="Remove"
                       question={`Remove the ${formatMoney(Number(p.amount))} payment?`}
                       confirmLabel="Remove payment"
-                      className="px-2 py-1 text-xs"
+                      size="sm"
                     />
                   )}
                 </li>

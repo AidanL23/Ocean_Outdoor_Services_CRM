@@ -40,7 +40,7 @@ export default async function DashboardPage() {
           <Link key={stat.label} href={stat.href}>
             <Card className="transition-shadow hover:shadow-md">
               <CardTitle>{stat.label}</CardTitle>
-              <p className="text-3xl font-semibold text-emerald-700">{stat.value}</p>
+              <p className="text-3xl font-semibold text-primary">{stat.value}</p>
             </Card>
           </Link>
         ))}

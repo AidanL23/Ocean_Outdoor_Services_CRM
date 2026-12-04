@@ -18,8 +18,6 @@ import { keepOnError, type Kept } from "@/lib/form-state";
 type KeptState = Kept<InvoiceFormState>;
 
 const initial: KeptState = { error: null };
-const small = "px-2 py-1 text-xs";
-
 type Reasoned = "void" | "uncollectible";
 const REASONED: Record<Reasoned, { label: string; question: string; confirm: string }> = {
   void: {
@@ -67,9 +65,9 @@ export function InvoiceStatusControls({
         action={formAction}
         role="alertdialog"
         aria-label={text.question}
-        className="w-full max-w-md space-y-2 rounded-md border border-red-200 bg-red-50 p-3"
+        className="w-full max-w-md space-y-2 rounded-lg border border-red-300 bg-red-50 p-3"
       >
-        <p className="text-sm text-red-900">{text.question}</p>
+        <p className="text-sm font-semibold text-red-900">{text.question}</p>
         <input type="hidden" name="status" value={asking} />
         <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">
           <div>
@@ -105,12 +103,12 @@ export function InvoiceStatusControls({
           </Button>
         </form>
         {status === "unpaid" && (
-          <Button type="button" variant="secondary" onClick={() => setAsking("uncollectible")}>
+          <Button type="button" variant="quiet" onClick={() => setAsking("uncollectible")}>
             {REASONED.uncollectible.label}
           </Button>
         )}
         {status !== "paid" && (
-          <Button type="button" variant="secondary" onClick={() => setAsking("void")}>
+          <Button type="button" variant="quiet" onClick={() => setAsking("void")}>
             {REASONED.void.label}
           </Button>
         )}
@@ -279,7 +277,7 @@ export function LineItemRow({
       <Td>
         {!locked && (
           <div className="flex justify-end gap-1">
-            <Button type="button" variant="ghost" className={small} onClick={() => setEditing(true)}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
               Edit
             </Button>
             {removable && (
@@ -288,7 +286,7 @@ export function LineItemRow({
                 label="Remove"
                 question={`Remove "${item.description}"?`}
                 confirmLabel="Remove line"
-                className={small}
+                size="sm"
               />
             )}
           </div>

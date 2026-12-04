@@ -464,7 +464,7 @@ export function AgreementForm({
                   {!priceKept && input.billingMonths !== null && input.billingMonths !== preview.defaultBillingMonths && (
                     <button
                       type="button"
-                      className="text-xs text-emerald-700 hover:underline"
+                      className="text-xs text-primary hover:underline"
                       onClick={() => set({ billingMonths: null })}
                     >
                       Reset to {preview.defaultBillingMonths}
@@ -474,7 +474,7 @@ export function AgreementForm({
               </div>
               <div>
                 <dt className="text-gray-500">Monthly price</dt>
-                <dd className="text-lg font-semibold tabular-nums text-emerald-700">
+                <dd className="text-lg font-semibold tabular-nums text-primary">
                   {priceKept
                     ? `${formatMoney(agreed.monthlyPrice)}/month`
                     : preview.monthly === null

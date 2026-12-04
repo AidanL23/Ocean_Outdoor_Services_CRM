@@ -56,7 +56,7 @@ export function AgreementVisits({
                   title={`${formatDate(v.date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · ${formatMoney(v.price)}${v.added ? " · added by hand" : ""}${v.removed ? " · removed" : ""}${v.status ? ` · ${v.status}` : ""}`}
                 >
                   {formatDate(v.date, { weekday: "short", month: "short", day: "numeric" })}
-                  {v.status === "done" && <span className="text-emerald-700">✓ done</span>}
+                  {v.status === "done" && <span className="text-green-800">✓ done</span>}
                   {v.status === "skipped" && <span className="text-amber-700">skipped</span>}
                   {v.status && v.status !== "planned"
                     ? null
@@ -65,7 +65,7 @@ export function AgreementVisits({
                         <button
                           type="button"
                           onClick={() => onRestore(v.date)}
-                          className="ml-0.5 text-gray-500 no-underline hover:text-emerald-700"
+                          className="ml-0.5 text-gray-500 no-underline hover:text-primary"
                           aria-label={`Restore ${formatDate(v.date)}`}
                         >
                           ↺
