@@ -1,23 +1,38 @@
-// Exports every table to JSON, outside the repo (client data must not be committed).
+// Exports every table to JSON and downloads every stored file (saved PDFs, logo),
+// outside the repo (client data must not be committed).
 // Usage: npm run backup            -> ~/robbie_CRM_backups/<timestamp>/
 //        npm run backup -- <dir>   -> <dir>/<timestamp>/
+// Output: <table>.json per table, and files/<bucket>/<path> per stored file.
+// A folder ending in .partial is a run that failed: not a backup.
 import { createClient } from "@supabase/supabase-js";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
-const TABLES = [
-  "clients",
-  "properties",
-  "jobs",
-  "invoices",
-  "invoice_line_items",
-  "activity_logs",
-];
-// Added by later migrations. Skipped (with a note) when backing up a database that
-// hasn't had that migration yet, e.g. Robbie's before the handover.
-const OPTIONAL_TABLES = new Set(["app_settings"]);
-TABLES.push(...OPTIONAL_TABLES);
+// Every table, with the columns that order its rows. Add a table here when a
+// migration creates one (backup-data.test.ts checks schema.sql and the migrations).
+const TABLES = {
+  clients: ["id"],
+  properties: ["id"],
+  jobs: ["id"],
+  invoices: ["id"],
+  invoice_line_items: ["id"],
+  activity_logs: ["id"],
+  app_settings: ["id"],
+  service_types: ["id"],
+  service_tasks: ["id"],
+  service_agreements: ["id"],
+  agreement_schedule_parts: ["id"],
+  agreement_tasks: ["agreement_id", "task_id"],
+  agreement_visits: ["id"],
+  extra_services: ["id"],
+  agreement_extras: ["id"],
+  payments: ["id"],
+  agreement_contracts: ["id"],
+  document_pdfs: ["id"],
+};
+// The private Storage buckets: saved PDFs (migration 008) and the logo (migration 006).
+const BUCKETS = ["documents", "branding"];
 const PAGE_SIZE = 1000;
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -29,36 +44,62 @@ if (!url || !key) {
 
 const supabase = createClient(url, key, { auth: { persistSession: false } });
 
-async function fetchAll(table) {
+// Both loops below stop only on an empty page, never on a short one: the server may
+// cap a page below PAGE_SIZE, and stopping early would drop rows without an error.
+async function fetchAll(table, orderBy) {
   const rows = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from(table)
-      .select("*")
-      .order("id")
-      .range(from, from + PAGE_SIZE - 1);
-    if (error) {
-      const missing = error.code === "PGRST205" || error.code === "42P01";
-      if (missing && OPTIONAL_TABLES.has(table)) return null;
-      throw new Error(`${table}: ${error.message}`);
-    }
+  for (;;) {
+    let query = supabase.from(table).select("*");
+    for (const column of orderBy) query = query.order(column);
+    const { data, error } = await query.range(rows.length, rows.length + PAGE_SIZE - 1);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    if (data.length === 0) return rows;
     rows.push(...data);
-    if (data.length < PAGE_SIZE) return rows;
+  }
+}
+
+/** Every file path in a bucket. Storage lists one folder level at a time; a folder has no id. */
+async function listFiles(bucket, prefix = "") {
+  const paths = [];
+  for (let offset = 0; ; ) {
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .list(prefix, { limit: PAGE_SIZE, offset, sortBy: { column: "name", order: "asc" } });
+    if (error) throw new Error(`${bucket}/${prefix}: ${error.message}`);
+    if (data.length === 0) return paths;
+    offset += data.length;
+    for (const entry of data) {
+      const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.id === null) paths.push(...(await listFiles(bucket, path)));
+      else paths.push(path);
+    }
   }
 }
 
 const baseDir = process.argv[2] ?? join(homedir(), "robbie_CRM_backups");
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-const outDir = join(baseDir, stamp);
+const finalDir = join(baseDir, stamp);
+// Written as <stamp>.partial and renamed at the end, so a run that fails partway
+// can't be mistaken for a complete backup.
+const outDir = `${finalDir}.partial`;
 await mkdir(outDir, { recursive: true });
 
-for (const table of TABLES) {
-  const rows = await fetchAll(table);
-  if (rows === null) {
-    console.log(`${table}: skipped (not in this database yet)`);
-    continue;
-  }
+for (const [table, orderBy] of Object.entries(TABLES)) {
+  const rows = await fetchAll(table, orderBy);
   await writeFile(join(outDir, `${table}.json`), JSON.stringify(rows, null, 2));
   console.log(`${table}: ${rows.length} rows`);
 }
-console.log(`Saved to ${outDir}`);
+
+for (const bucket of BUCKETS) {
+  const paths = await listFiles(bucket);
+  for (const path of paths) {
+    const { data, error } = await supabase.storage.from(bucket).download(path);
+    if (error) throw new Error(`${bucket}/${path}: ${error.message}`);
+    const file = join(outDir, "files", bucket, ...path.split("/"));
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, Buffer.from(await data.arrayBuffer()));
+  }
+  console.log(`${bucket}: ${paths.length} files`);
+}
+await rename(outDir, finalDir);
+console.log(`Saved to ${finalDir}`);

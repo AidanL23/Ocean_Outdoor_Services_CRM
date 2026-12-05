@@ -9,7 +9,7 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 - Next.js 16 (App Router, server actions), React 19, Tailwind v4, Supabase (Postgres), Vitest.
 - `npm run dev` · `npm test` · `npm run lint` · `npm run build`
 - `npm run test:int` runs integration tests (`tests/integration/*.int.test.ts`) against the separate **test** Supabase project from `.env.test.local`; a guard refuses any other project. See `docs/test-plan.md` section 3.
-- `npm run backup` → `npm run backup:sql` exports a database's data.
+- `npm run backup` exports every table and stored file (`scripts/backup-data.mjs`; add new tables to its list; a unit test checks it against every table created in `supabase/schema.sql` and the migrations; a failed run leaves a `.partial` folder). `npm run backup:sql` (restore as SQL) is out of date until Phase 9.
 - CI (`.github/workflows/ci.yml`) runs unit tests, integration tests (test project, via repository secrets), lint and build on every PR into `master`. `master` is protected: changes go in through a PR, and that check must pass.
 
 ## How work is planned

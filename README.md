@@ -114,8 +114,8 @@ Schema changes are always a new numbered file in `supabase/migrations/`, run by 
 | `npm run test:int` | Integration tests against the **test** Supabase project (see below) |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
-| `npm run backup` | Exports the data of the database in `.env.local` to a backup folder |
-| `npm run backup:sql -- <backup-dir>` | Turns a backup into one `data.sql` to load into another Supabase project |
+| `npm run backup` | Exports every table, and every stored file (saved PDFs, logo), of the Supabase project in `.env.local` to a backup folder |
+| `npm run backup:sql -- <backup-dir>` | Turns a backup into one `data.sql` to load into another Supabase project. **Out of date:** it loads only the original six tables and two settings; to be rewritten in Phase 9 |
 
 ## Tests
 
