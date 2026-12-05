@@ -1,7 +1,8 @@
-import Link from "next/link";
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Toolbar, ToolbarSpacer } from "@/components/ui/toolbar";
 import { LinkButton, buttonClasses } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -31,43 +32,48 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
 
   return (
     <div>
-      <Link href={`/agreements/${contract.agreementId}`} className="text-sm text-gray-500 hover:underline">
-        ← {contract.serviceType} agreement · {contract.clientName}
-      </Link>
-      <div className="mb-6 mt-1 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">
+      <PageHeader
+        back={
+          <BackLink href={`/agreements/${contract.agreementId}`}>
+            {contract.serviceType} agreement · {contract.clientName}
+          </BackLink>
+        }
+        title={
+          <>
             {title}
-            <span className="font-normal text-gray-600"> · {model.title}</span>
-          </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
+            <span className="font-medium text-slate-600"> · {model.title}</span>
+          </>
+        }
+        meta={
+          <>
             <StatusBadge status={contract.status} />
             <span>{model.term}</span>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-start justify-end gap-2">
-          <LinkButton href={`/contracts/${id}/edit`} variant="secondary">
-            Edit
-          </LinkButton>
-          {/* A plain link: a Next.js <Link> to a download leaves the router on the PDF's
-              address, and the page's server actions then post there and never finish. */}
-          <a
-            href={`/api/contracts/${id}/pdf?download=1`}
-            className={buttonClasses("secondary")}
-          >
-            Download PDF
-          </a>
-          <SaveContractCopyButton contractId={id} isDraft={contract.status === DRAFT_CONTRACT_STATUS} />
-          <ContractStatusControls contractId={id} status={contract.status} />
-        </div>
-      </div>
+          </>
+        }
+      />
+      <Toolbar>
+        <LinkButton href={`/contracts/${id}/edit`} variant="secondary">
+          Edit
+        </LinkButton>
+        {/* A plain link: a Next.js <Link> to a download leaves the router on the PDF's
+            address, and the page's server actions then post there and never finish. */}
+        <a
+          href={`/api/contracts/${id}/pdf?download=1`}
+          className={buttonClasses("secondary")}
+        >
+          Download PDF
+        </a>
+        <SaveContractCopyButton contractId={id} isDraft={contract.status === DRAFT_CONTRACT_STATUS} />
+        <ToolbarSpacer />
+        <ContractStatusControls contractId={id} status={contract.status} />
+      </Toolbar>
 
-      <p className="mb-6 text-sm text-gray-500">
+      <p className="mb-4 text-slate-600">
         The prices, visits, schedule and calendar come from the agreement as it is now. Accepting the contract
         activates a draft agreement.
       </p>
 
-      <Card className="mb-6">
+      <Card className="mb-4">
         <CardTitle>Saved PDFs (as sent)</CardTitle>
         <SentDocuments
           files={pdfs}
@@ -75,19 +81,19 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
         />
       </Card>
 
-      <Card className="mb-6">
+      <Card className="mb-4">
         <CardTitle>Preview</CardTitle>
         <iframe
           src={`/api/contracts/${id}/html`}
           title={`${title} preview`}
-          className="h-[1100px] w-full rounded border border-gray-200"
+          className="h-[1100px] w-full rounded-lg border border-slate-200"
         />
       </Card>
 
       <Card>
         <CardTitle>Delete contract</CardTitle>
         {contract.status === "accepted" ? (
-          <p className="text-sm text-gray-600">An accepted contract can&apos;t be deleted.</p>
+          <p className="text-slate-600">An accepted contract can&apos;t be deleted.</p>
         ) : (
           <ConfirmButton
             action={deleteContract.bind(null, id)}

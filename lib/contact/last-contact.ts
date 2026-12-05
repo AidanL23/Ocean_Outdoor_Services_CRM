@@ -129,7 +129,7 @@ export function formatContactDateTime(instant: Date | string, timeZone: string):
 }
 
 /** Neutral colour for clients whose contact isn't tracked (Declined, Past). */
-export const UNTRACKED_CONTACT_CELL = "bg-slate-50 text-slate-600";
+export const UNTRACKED_CONTACT_CELL = "text-slate-700";
 
 /**
  * Everything the list cell and the detail-page badge need to show.

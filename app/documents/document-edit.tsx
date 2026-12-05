@@ -1,3 +1,4 @@
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { notFound, redirect } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
 import { getCompanySettings } from "@/lib/settings";
@@ -34,11 +35,16 @@ export async function DocumentEdit({ id, type }: { id: string; type: DocumentTyp
   const num = (n: number | null) => (n === null ? null : Number(n));
 
   return (
-    <div className="max-w-2xl">
-      <h1 className="mb-6 text-xl font-semibold text-gray-900">
-        {draftInvoice ? "Edit draft invoice" : `Edit ${documentLabel(type)} ${invoiceNumberLabel(doc.number)}`}
-      </h1>
-      <Card className="mb-6">
+    <div className="max-w-[900px]">
+      <PageHeader
+        back={
+          <BackLink href={documentPath(type, id)}>
+            {draftInvoice ? "Draft invoice" : `${documentLabel(type)} ${invoiceNumberLabel(doc.number)}`}
+          </BackLink>
+        }
+        title={draftInvoice ? "Edit draft invoice" : `Edit ${documentLabel(type).toLowerCase()} ${invoiceNumberLabel(doc.number)}`}
+      />
+      <Card className="mb-4">
         <DocumentDetailsForm
           doc={{
             ...doc,
@@ -65,8 +71,8 @@ export async function DocumentEdit({ id, type }: { id: string; type: DocumentTyp
               <Th>Description</Th>
               <Th>Action</Th>
               <Th>Qty</Th>
-              <Th>Unit Price</Th>
-              <Th>Pretax/Gross</Th>
+              <Th>Unit price</Th>
+              <Th>Pretax/gross</Th>
               <Th>Discount</Th>
               <Th>Total</Th>
               <Th />
@@ -111,16 +117,16 @@ export async function DocumentEdit({ id, type }: { id: string; type: DocumentTyp
             </tbody>
           </Table>
         ) : (
-          <p className="mb-4 text-sm text-gray-500">No lines yet.</p>
+          <p className="mb-4 text-sm text-slate-600">No lines yet.</p>
         )}
         {items.some((i) => i.agreement_id || i.visit_id || i.extra_id) && (
-          <p className="mt-2 text-xs text-gray-500">
+          <p className="mt-2 text-xs text-slate-600">
             Lines billing agreement work can&apos;t be removed here. To waive a charge, set its price to 0; to take an extra
             or visit off a draft, remove the extra or undo the visit on the agreement.
           </p>
         )}
         <AddLineItemForm invoiceId={id} defaultAction={estimate ? "" : undefined} />
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-2 text-xs text-slate-600">
           Lines save as you add or change them. The PDF shows each line&apos;s description and total
           {estimate ? "" : " (and its date, if set)"}. For a lump sum, enter quantity 1 and the amount as the unit price.
         </p>

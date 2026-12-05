@@ -28,7 +28,7 @@ export function DraftMaintenanceForm({ defaultMonth, maxMonth }: { defaultMonth:
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending ? "Drafting…" : "Draft maintenance invoices"}
       </Button>
-      <p aria-live="polite" className={state.error ? "text-sm text-red-700" : "text-sm text-gray-600"}>
+      <p aria-live="polite" className={state.error ? "text-sm text-red-700" : "text-sm text-slate-600"}>
         {!pending && (state.error ?? state.message)}
       </p>
     </form>

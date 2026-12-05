@@ -60,7 +60,7 @@ export function NewInvoiceForm({
             </option>
           ))}
         </Select>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-slate-600">
           The client and project set the invoice&apos;s number, so they can&apos;t be changed afterwards. The dates, tax
           rate, message and lines are set on the next page.
         </p>

@@ -52,7 +52,7 @@ export async function updateClient(clientId: string, formData: FormData) {
 /**
  * Deletes a client with their properties, jobs, estimates, notes and agreements, in one
  * transaction. Refused if they have any invoice, or an estimate with a payment (set them
- * to Past Client instead).
+ * to Past client instead).
  */
 export async function deleteClient(clientId: string) {
   const pdfs = await storedPdfPaths({ clientId });

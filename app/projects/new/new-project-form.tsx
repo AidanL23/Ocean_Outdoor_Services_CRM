@@ -69,10 +69,10 @@ export function NewProjectForm({
         </Select>
       </FieldGroup>
       <FieldGroup>
-        <Label htmlFor="scope_of_work">Scope of Work</Label>
+        <Label htmlFor="scope_of_work">Scope of work</Label>
         <Textarea id="scope_of_work" name="scope_of_work" rows={3} />
       </FieldGroup>
-      <Button type="submit">Create Project</Button>
+      <Button type="submit">Create project</Button>
     </form>
   );
 }

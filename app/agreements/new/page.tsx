@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
 import { getServiceTasks, getServiceTypes } from "@/lib/settings";
@@ -31,11 +31,11 @@ export default async function NewAgreementPage({
   if (properties.length === 1) initial.propertyId = properties[0].id;
 
   return (
-    <div className="max-w-4xl">
-      <Link href={`/clients/${client.id}`} className="text-sm text-gray-500 hover:underline">
-        ← {client.name}
-      </Link>
-      <h1 className="mb-6 mt-1 text-xl font-semibold text-gray-900">New service agreement</h1>
+    <div className="max-w-[900px]">
+      <PageHeader
+        back={<BackLink href={`/clients/${client.id}`}>{client.name}</BackLink>}
+        title="New service agreement"
+      />
       <AgreementForm
         clientId={client.id}
         agreementId={null}

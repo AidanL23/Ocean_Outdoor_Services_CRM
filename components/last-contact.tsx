@@ -17,12 +17,17 @@ function describe({ lastContactAt, clientStatus, thresholds, now }: Props) {
   });
 }
 
-/** Table cell with the whole background coloured, for scanning the clients list. */
+/** Table cell with a coloured tag, for scanning the clients list. */
 export function LastContactCell(props: Props) {
   const lc = describe(props);
   return (
-    <Td className={cn("whitespace-nowrap font-medium", lc.className)} title={lc.title}>
-      {lc.text}
+    <Td>
+      <span
+        className={cn("inline-block whitespace-nowrap rounded-md px-2 py-0.5 font-semibold", lc.className)}
+        title={lc.title}
+      >
+        {lc.text}
+      </span>
     </Td>
   );
 }
@@ -32,7 +37,7 @@ export function LastContactBadge(props: Props) {
   const lc = describe(props);
   return (
     <span
-      className={cn("inline-block rounded-full px-2.5 py-0.5 text-xs font-medium", lc.className)}
+      className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold", lc.className)}
       title={lc.title}
     >
       Last contact: {lc.text}

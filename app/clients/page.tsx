@@ -3,7 +3,9 @@ import { supabase } from "@/lib/supabase/server";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { ClientStatusBadge } from "@/components/ui/status-badge";
 import { LinkButton } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { LastContactCell } from "@/components/last-contact";
+import { PhoneLink, EmailLink } from "@/components/contact-links";
 import { CLIENT_STATUSES, isClientStatus } from "@/lib/clients/status";
 import {
   calendarDate,
@@ -143,10 +145,7 @@ export default async function ClientsPage({
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-gray-900">Clients</h1>
-        <LinkButton href="/clients/new">New Client</LinkButton>
-      </div>
+      <PageHeader title="Clients" actions={<LinkButton href="/clients/new">New client</LinkButton>} />
 
       <nav aria-label="Filter by status" className="mb-4 flex flex-wrap gap-2">
         {filters.map((f) => {
@@ -157,28 +156,21 @@ export default async function ClientsPage({
               href={clientsHref(f.value, sort, typeId)}
               aria-current={selected ? "page" : undefined}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors",
+                "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 font-semibold transition-colors",
                 selected
                   ? "border-primary bg-primary text-white"
-                  : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                  : "border-slate-400 bg-white text-slate-800 hover:bg-slate-50"
               )}
             >
               {f.label}
-              <span
-                className={cn(
-                  "rounded-full px-1.5 text-xs tabular-nums",
-                  selected ? "bg-primary-hover text-white" : "bg-gray-100 text-gray-600"
-                )}
-              >
-                {f.count}
-              </span>
+              <span className="font-medium tabular-nums">{f.count}</span>
             </Link>
           );
         })}
       </nav>
 
-      <nav aria-label="Filter by agreement" className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-gray-500">Active agreement:</span>
+      <nav aria-label="Filter by agreement" className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="text-slate-600">Active agreement:</span>
         {typeFilters.map((f) => {
           const selected = f.value === typeId;
           return (
@@ -187,21 +179,21 @@ export default async function ClientsPage({
               href={clientsHref(activeFilter, sort, f.value)}
               aria-current={selected ? "page" : undefined}
               className={cn(
-                "rounded-full border px-2.5 py-0.5 font-medium transition-colors",
+                "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 font-semibold transition-colors",
                 selected
-                  ? "border-primary bg-blue-50 text-primary-hover"
-                  : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
+                  ? "border-primary bg-primary text-white"
+                  : "border-slate-400 bg-white text-slate-800 hover:bg-slate-50"
               )}
             >
               {f.label}
-              {f.count !== null && <span className="ml-1 text-xs tabular-nums text-gray-500">{f.count}</span>}
+              {f.count !== null && <span className="font-medium tabular-nums">{f.count}</span>}
             </Link>
           );
         })}
       </nav>
 
       {clients.length === 0 ? (
-        <p className="text-sm text-gray-500">
+        <p className="text-slate-600">
           {typeFilter
             ? `No ${activeLabel ? `“${activeLabel}” ` : ""}clients with an active ${typeFilter.name} agreement.`
             : activeLabel
@@ -212,8 +204,8 @@ export default async function ClientsPage({
         <Table>
           <Thead>
             <Th aria-sort={sort === "name" ? "ascending" : undefined}>
-              <Link href={clientsHref(activeFilter, "name", typeId)} className="hover:text-gray-800">
-                Name
+              <Link href={clientsHref(activeFilter, "name", typeId)} className="text-primary hover:underline">
+                Name{sort === "name" ? " ↓" : ""}
               </Link>
             </Th>
             <Th>Phone</Th>
@@ -227,14 +219,14 @@ export default async function ClientsPage({
             >
               <Link
                 href={clientsHref(activeFilter, nextContactSort, typeId)}
-                className="whitespace-nowrap hover:text-gray-800"
+                className="whitespace-nowrap text-primary hover:underline"
                 title={
                   nextContactSort === "last_contact"
                     ? "Sort: longest since contact first"
                     : "Sort: most recent contact first"
                 }
               >
-                Last Contact{contactSortArrow}
+                Last contact{contactSortArrow}
               </Link>
             </Th>
           </Thead>
@@ -244,17 +236,17 @@ export default async function ClientsPage({
                 <Td>
                   <Link
                     href={`/clients/${client.id}`}
-                    className="font-medium text-primary hover:underline"
+                    className="font-semibold text-primary hover:underline"
                   >
                     {client.name}
                   </Link>
                 </Td>
-                <Td>{client.phone ?? "—"}</Td>
-                <Td>{client.email ?? "—"}</Td>
+                <Td className="whitespace-nowrap">{client.phone ? <PhoneLink phone={client.phone} /> : "—"}</Td>
+                <Td className="[overflow-wrap:anywhere]">{client.email ? <EmailLink email={client.email} /> : "—"}</Td>
                 <Td>
                   <ClientStatusBadge status={client.status} />
                 </Td>
-                <Td className="text-gray-700">
+                <Td>
                   {agreementsByClient.has(client.id)
                     ? agreementsSummary(agreementsByClient.get(client.id)!)
                     : "—"}

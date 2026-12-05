@@ -54,15 +54,15 @@ const initial: Kept<VisitFormState> = { error: null, saved: false };
 export function ExtraLine({ extra, showDate }: { extra: ExtraRow; showDate?: boolean }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-sm">
-      <span className="text-gray-400">+</span>
+      <span className="text-slate-500">+</span>
       {showDate && (
-        <span className="w-24 tabular-nums text-gray-600">
+        <span className="w-24 tabular-nums text-slate-600">
           {formatDate(extra.date, { weekday: "short", month: "short", day: "numeric" })}
         </span>
       )}
-      <span className="text-gray-900">{extra.description}</span>
-      <span className="tabular-nums text-gray-900">{formatMoney(extra.price)}</span>
-      {extra.notes && <span className="text-gray-500">{extra.notes}</span>}
+      <span className="text-slate-900">{extra.description}</span>
+      <span className="tabular-nums text-slate-900">{formatMoney(extra.price)}</span>
+      {extra.notes && <span className="text-slate-600">{extra.notes}</span>}
       {extra.billed && <BilledTag billed={extra.billed} />}
       {!isFinal(extra.billed) && (
         <span className="ml-auto">
@@ -116,7 +116,7 @@ export function ExtraForm({
 
   const prefix = visitId ?? "agreement";
   return (
-    <form action={formAction} className="mt-2 rounded-md border border-gray-200 bg-gray-50 p-3">
+    <form action={formAction} className="mt-2 rounded-lg bg-slate-100 p-3">
       <div className="grid gap-2 sm:grid-cols-[1fr_6rem_9rem]">
         <div>
           <Label htmlFor={`extra_${prefix}_choice`}>Extra</Label>
@@ -215,9 +215,9 @@ export function VisitItem({
   const future = visit.date > today;
 
   return (
-    <li className="border-b border-gray-100 py-2 last:border-b-0">
+    <li className="border-b border-slate-200 py-2 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="w-24 text-sm tabular-nums text-gray-900">
+        <span className="w-24 text-sm tabular-nums text-slate-900">
           {formatDate(visit.date, { weekday: "short", month: "short", day: "numeric" })}
         </span>
         <VisitStatusBadge status={visit.status} />
@@ -226,8 +226,8 @@ export function VisitItem({
             added
           </span>
         )}
-        {showPrice && <span className="text-sm tabular-nums text-gray-600">{formatMoney(visit.price)}</span>}
-        {visit.notes && <span className="text-sm text-gray-600 whitespace-pre-line">{visit.notes}</span>}
+        {showPrice && <span className="text-sm tabular-nums text-slate-600">{formatMoney(visit.price)}</span>}
+        {visit.notes && <span className="text-sm text-slate-600 whitespace-pre-line">{visit.notes}</span>}
         {visit.billed && <BilledTag billed={visit.billed} />}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <form action={statusAction} className="flex gap-1.5">
@@ -278,7 +278,7 @@ export function VisitItem({
       <ErrorText error={statusState.error} className="mt-1" />
 
       {mode === "edit" && (
-        <form action={editAction} className="mt-2 rounded-md border border-gray-200 bg-gray-50 p-3">
+        <form action={editAction} className="mt-2 rounded-lg bg-slate-100 p-3">
           <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
             <div>
               <Label htmlFor={`visit_${visit.id}_date`}>Date</Label>
@@ -361,8 +361,8 @@ export function AddVisitOrExtra({
       </div>
 
       {mode === "visit" && (
-        <form action={formAction} className="mt-2 rounded-md border border-gray-200 bg-gray-50 p-3">
-          <p className="mb-2 text-sm text-gray-600">
+        <form action={formAction} className="mt-2 rounded-lg bg-slate-100 p-3">
+          <p className="mb-2 text-sm text-slate-600">
             A one-off visit, e.g. when an on-call client asks.
             {flatMonthly && " It doesn't change the monthly price."}
           </p>

@@ -5,9 +5,9 @@ import { TONE } from "@/lib/badge-tones";
 
 export const CLIENT_STATUSES = [
   { value: "lead", label: "Lead", badge: TONE.blue },
-  { value: "active", label: "Active Client", badge: TONE.green },
+  { value: "active", label: "Active client", badge: TONE.green },
   { value: "declined", label: "Declined", badge: TONE.red },
-  { value: "past", label: "Past Client", badge: TONE.grey },
+  { value: "past", label: "Past client", badge: TONE.grey },
 ] as const;
 
 export type ClientStatus = (typeof CLIENT_STATUSES)[number]["value"];

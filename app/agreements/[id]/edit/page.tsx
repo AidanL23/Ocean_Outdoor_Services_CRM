@@ -1,3 +1,4 @@
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
@@ -32,13 +33,17 @@ export default async function EditAgreementPage({ params }: { params: Promise<{ 
   );
 
   return (
-    <div className="max-w-4xl">
-      <Link href={`/agreements/${id}`} className="text-sm text-gray-500 hover:underline">
-        ← {agreement.service_types?.name ?? "Agreement"} · {agreement.clients?.name}
-      </Link>
-      <h1 className="mb-6 mt-1 text-xl font-semibold text-gray-900">Edit service agreement</h1>
+    <div className="max-w-[900px]">
+      <PageHeader
+        back={
+          <BackLink href={`/agreements/${id}`}>
+            {agreement.service_types?.name ?? "Agreement"} · {agreement.clients?.name}
+          </BackLink>
+        }
+        title="Edit service agreement"
+      />
       {agreement.status === "draft" && agreement.renewed_from_id && (
-        <p className="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+        <p className="mb-4 rounded-lg border border-amber-500 bg-amber-50 px-4 py-3 text-amber-900">
           Renewal of{" "}
           <Link href={`/agreements/${agreement.renewed_from_id}`} className="underline">
             last year&apos;s agreement

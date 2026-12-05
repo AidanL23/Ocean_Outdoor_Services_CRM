@@ -1,3 +1,4 @@
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
 import { deleteClient, updateClient } from "@/app/clients/actions";
@@ -36,7 +37,7 @@ export default async function EditClientPage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-6 text-xl font-semibold text-gray-900">Edit Client</h1>
+      <PageHeader back={<BackLink href={`/clients/${client.id}`}>{client.name}</BackLink>} title="Edit client" />
       <Card>
         <form action={updateClient.bind(null, client.id)}>
           <FieldGroup>
@@ -54,26 +55,26 @@ export default async function EditClientPage({
           <ClientStatusSelect
             defaultValue={isClientStatus(client.status) ? client.status : DEFAULT_CLIENT_STATUS}
           />
-          <Button type="submit">Save Changes</Button>
+          <Button type="submit">Save changes</Button>
         </form>
       </Card>
 
-      <Card className="mt-6">
-        <CardTitle>Delete Client</CardTitle>
+      <Card className="mt-4">
+        <CardTitle>Delete client</CardTitle>
         {usage.invoices > 0 && usage.invoices === usage.drafts ? (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-slate-600">
             {client.name} has {plural(usage.drafts, "draft invoice")}. Delete {usage.drafts === 1 ? "it" : "them"} first,
             then this client can be deleted.
           </p>
         ) : usage.invoices > 0 ? (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-slate-600">
             {client.name} has {plural(usage.invoices, "invoice")}, so they can&apos;t be deleted.
-            Set their status to Past Client instead.
+            Set their status to Past client instead.
           </p>
         ) : usage.estimatePayments > 0 ? (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-slate-600">
             {client.name} has an estimate with a deposit recorded, so they can&apos;t be deleted.
-            Set their status to Past Client instead.
+            Set their status to Past client instead.
           </p>
         ) : (
           <ConfirmButton

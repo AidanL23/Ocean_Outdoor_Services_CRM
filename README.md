@@ -29,10 +29,10 @@ There is **no login yet**, so only run the app where you trust everyone who can 
 **Dashboard** (`/`): counts of active projects (not completed, invoiced or archived), active clients, and unpaid invoices (drafts, void and uncollectible ones aren't counted).
 
 **Clients** (`/clients`)
-- Statuses: Lead, Active Client, Declined, Past Client, with filter chips and sorting by name or Last Contact.
+- Statuses: Lead, Active client, Declined, Past client, with filter chips and sorting by name or Last contact.
 - Last Contact: the newest note date per client, coloured green, yellow or red for Leads and Active Clients (thresholds on `/settings`).
 - Client page: properties, maintenance agreements, projects, estimates, invoices, saved PDFs and the activity log.
-- Edit a client. **Delete** a client with everything under them (properties, projects, estimates, notes, agreements), behind a confirmation that lists what goes. Blocked if the client has any invoice, or an estimate with a deposit: set them to Past Client instead (if draft invoices are all that block it, delete them first).
+- Edit a client. **Delete** a client with everything under them (properties, projects, estimates, notes, agreements), behind a confirmation that lists what goes. Blocked if the client has any invoice, or an estimate with a deposit: set them to Past client instead (if draft invoices are all that block it, delete them first).
 
 **Properties**: added on the client page; **edit** (address, site instructions) and **delete**, which is blocked while a project or agreement uses the property.
 
@@ -78,7 +78,7 @@ There is **no login yet**, so only run the app where you trust everyone who can 
 - **What a finalised invoice protects:** its visits and extras can't be changed or removed, the agreement's start month and billing type can't change, and its billing months can't drop below a month already billed. **Void** the invoice to free what it billed.
 - The invoice is addressed to the property its lines share, otherwise the client's first, and is headed “Pricing” with a “Total”.
 
-**Estimate and invoice documents**: each page links back to its project (or client), has one row of buttons (Edit, Download PDF, Save sent copy, Mark as …, and Create invoice on an estimate), then payments and totals, saved PDFs and a preview of the document, styled after Robbie's V4 documents (blue band, logo and company details from settings). **Download PDF** saves it under his file naming (`P1061 Estimate - Fire Pit Area Installation 1 Cowrie Lane 9-15-2026.pdf`). **Save sent copy** stores the PDF as it is now in a private Supabase Storage bucket; saved copies open from the document, client and project pages (a draft estimate becomes Sent). PDFs are made on the server with a Chromium-based browser (Microsoft Edge or Chrome on Windows; set `CHROME_PATH` to use another).
+**Estimate and invoice documents**: each page links back to its project (or client), has one toolbar of buttons (Mark as paid, Create invoice or Finalise first, then Edit, Download PDF and Save sent copy, with the status buttons on the right), then payments and totals, saved PDFs and a preview of the document, styled after Robbie's V4 documents (blue band, logo and company details from settings). **Download PDF** saves it under his file naming (`P1061 Estimate - Fire Pit Area Installation 1 Cowrie Lane 9-15-2026.pdf`). **Save sent copy** stores the PDF as it is now in a private Supabase Storage bucket; saved copies open from the document, client and project pages (a draft estimate becomes Sent). PDFs are made on the server with a Chromium-based browser (Microsoft Edge or Chrome on Windows; set `CHROME_PATH` to use another).
 
 **Settings** (`/settings`)
 - **Company:** name, address, phone, email, sender email and payment instructions. The name shows in the side menu and the browser tab title.

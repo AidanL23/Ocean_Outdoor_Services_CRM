@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Input, Textarea, Select, Label, FieldGroup } from "@/components/ui/field";
+import { Input, Textarea, Select, Label, FieldGroup, choiceClasses, choiceInputClasses } from "@/components/ui/field";
 import { Button, LinkButton } from "@/components/ui/button";
 import { AgreementVisits } from "@/components/agreement-visits";
 import {
@@ -188,10 +188,10 @@ export function AgreementForm({
   ];
 
   return (
-    <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
+    <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
       <Card>
         <CardTitle>Agreement</CardTitle>
-        <div className="grid gap-x-4 sm:grid-cols-2">
+        <div className="grid gap-x-3 sm:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
           <FieldGroup>
             <Label htmlFor="service_type">Service type</Label>
             <Select
@@ -245,12 +245,13 @@ export function AgreementForm({
           </FieldGroup>
         </div>
         <fieldset>
-          <legend className="mb-1 block text-sm font-medium text-gray-700">Billing</legend>
-          <div className="flex flex-wrap gap-4 text-sm text-gray-800">
+          <legend className="font-semibold">Billing</legend>
+          <div className="flex flex-wrap gap-x-5">
             {BILLING_TYPES.map((b) => (
-              <label key={b.value} className="flex items-center gap-1.5">
+              <label key={b.value} className={choiceClasses}>
                 <input
                   type="radio"
+                  className={choiceInputClasses}
                   name="billing_type"
                   checked={input.billingType === b.value}
                   onChange={() =>
@@ -267,13 +268,13 @@ export function AgreementForm({
       <Card>
         <CardTitle>Schedule</CardTitle>
         {input.billingType === "per_visit" && (
-          <div className="mb-4 flex flex-wrap gap-4 text-sm text-gray-800">
-            <label className="flex items-center gap-1.5">
-              <input type="radio" name="on_call" checked={!input.onCall} onChange={() => set({ onCall: false })} />
+          <div className="mb-3 flex flex-wrap gap-x-5">
+            <label className={choiceClasses}>
+              <input type="radio" className={choiceInputClasses} name="on_call" checked={!input.onCall} onChange={() => set({ onCall: false })} />
               Recurring schedule
             </label>
-            <label className="flex items-center gap-1.5">
-              <input type="radio" name="on_call" checked={input.onCall} onChange={() => set({ onCall: true })} />
+            <label className={choiceClasses}>
+              <input type="radio" className={choiceInputClasses} name="on_call" checked={input.onCall} onChange={() => set({ onCall: true })} />
               On call (no schedule)
             </label>
           </div>
@@ -290,16 +291,16 @@ export function AgreementForm({
                 onChange={(e) => set({ pricePerVisit: e.target.value })}
               />
             </FieldGroup>
-            <p className="text-sm text-gray-500">Visits are booked when the client asks.</p>
+            <p className="text-slate-600">Visits are booked when the client asks.</p>
           </div>
         ) : (
           <>
-            <p className="mb-3 text-sm text-gray-500">
+            <p className="mb-3 text-slate-600">
               The first visit is on the part&apos;s start date, then on the same weekday every 1–4
               weeks until its end date.
             </p>
             {scheduleLocked && (
-              <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-500 bg-amber-50 px-3 py-2 text-amber-900">
                 <span>
                   You changed {manualChanges} visit {manualChanges === 1 ? "date" : "dates"} by hand.
                   Changing the schedule rebuilds the visit list and clears those changes. Visits
@@ -317,7 +318,7 @@ export function AgreementForm({
             <fieldset disabled={scheduleLocked} className="disabled:opacity-60">
               <div className="space-y-2">
                 {input.parts.map((part, i) => (
-                  <div key={i} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_9rem_7rem_auto]">
+                  <div key={i} className="grid items-end gap-3 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]">
                     <div>
                       <Label htmlFor={`part_${i}_start`}>
                         {input.parts.length > 1 ? `Part ${i + 1} from` : "From"}
@@ -363,15 +364,14 @@ export function AgreementForm({
                     </div>
                     <Button
                       type="button"
-                      variant="ghost"
-                      className="text-red-600"
+                      variant="quiet"
                       disabled={input.parts.length === 1}
                       onClick={() => set({ parts: input.parts.filter((_, j) => j !== i) })}
                     >
                       Remove
                     </Button>
                     {isYmd(part.startDate) && (
-                      <p className="text-xs text-gray-500 sm:col-span-full">
+                      <p className="text-xs text-slate-600 sm:col-span-full">
                         {formatDate(part.startDate, { weekday: "long" })}s
                       </p>
                     )}
@@ -389,15 +389,16 @@ export function AgreementForm({
       <Card>
         <CardTitle>What&apos;s included</CardTitle>
         <fieldset className="mb-4">
-          <legend className="mb-1 block text-sm font-medium text-gray-700">Tasks</legend>
+          <legend className="font-semibold">Tasks</legend>
           {taskOptions.length === 0 ? (
-            <p className="text-sm text-gray-500">No tasks set up. Add them on the Settings page.</p>
+            <p className="text-slate-600">No tasks set up. Add them on the Settings page.</p>
           ) : (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-800">
+            <div className="flex flex-wrap gap-x-5">
               {taskOptions.map((t) => (
-                <label key={t.id} className="flex items-center gap-1.5">
+                <label key={t.id} className={choiceClasses}>
                   <input
                     type="checkbox"
+                    className={choiceInputClasses}
                     checked={input.taskIds.includes(t.id)}
                     onChange={(e) =>
                       set({
@@ -431,20 +432,20 @@ export function AgreementForm({
 
       <Card>
         <CardTitle>{input.onCall ? "Booked visits" : "Preview"}</CardTitle>
-        <dl className="mb-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+        <dl className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div>
-            <dt className="text-gray-500">Visits</dt>
-            <dd className="text-lg font-semibold tabular-nums text-gray-900">{preview.visits.length}</dd>
+            <dt className="text-slate-600">Visits</dt>
+            <dd className="text-xl font-bold tabular-nums">{preview.visits.length}</dd>
           </div>
           <div>
-            <dt className="text-gray-500">Total of visits</dt>
-            <dd className="text-lg font-semibold tabular-nums text-gray-900">{formatMoney(preview.total)}</dd>
+            <dt className="text-slate-600">Total of visits</dt>
+            <dd className="text-xl font-bold tabular-nums">{formatMoney(preview.total)}</dd>
           </div>
           {input.billingType === "flat_monthly" && (
             <>
               <div>
                 <dt>
-                  <label htmlFor="billing_months" className="text-gray-500">
+                  <label htmlFor="billing_months" className="text-slate-600">
                     Billing months
                   </label>
                 </dt>
@@ -473,8 +474,8 @@ export function AgreementForm({
                 </dd>
               </div>
               <div>
-                <dt className="text-gray-500">Monthly price</dt>
-                <dd className="text-lg font-semibold tabular-nums text-primary">
+                <dt className="text-slate-600">Monthly price</dt>
+                <dd className="text-xl font-bold tabular-nums text-primary">
                   {priceKept
                     ? `${formatMoney(agreed.monthlyPrice)}/month`
                     : preview.monthly === null
@@ -486,7 +487,7 @@ export function AgreementForm({
           )}
         </dl>
         {agreed !== null && input.billingType === "flat_monthly" && (
-          <div className="mb-4 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+          <div className="mb-3 rounded-lg border border-line bg-slate-50 px-3.5 py-2.5">
             {priceKept ? (
               <p className="mb-1">
                 Keeps the agreed price of {formatMoney(agreed.monthlyPrice)}/month over{" "}
@@ -502,14 +503,14 @@ export function AgreementForm({
                 {preview.monthly === null ? "—" : formatMoney(preview.monthly)} when you save.
               </p>
             )}
-            <label className="flex items-center gap-1.5">
-              <input type="checkbox" checked={recalculate} onChange={(e) => setRecalculate(e.target.checked)} />
+            <label className={choiceClasses}>
+              <input type="checkbox" className={choiceInputClasses} checked={recalculate} onChange={(e) => setRecalculate(e.target.checked)} />
               Recalculate the monthly price from these visits
             </label>
           </div>
         )}
         {!priceKept && preview.monthly !== null && preview.difference !== 0 && (
-          <p className="mb-4 text-sm text-gray-600">
+          <p className="mb-3 text-slate-600">
             Rounded to whole dollars: {formatMoney(preview.monthly * preview.billingMonths)} billed vs{" "}
             {formatMoney(preview.total)} of visits.
           </p>
@@ -532,13 +533,13 @@ export function AgreementForm({
           <Button type="button" variant="secondary" onClick={addVisit}>
             Add date
           </Button>
-          {dateMessage && <p className="pb-2 text-sm text-red-700">{dateMessage}</p>}
+          {dateMessage && <p className="pb-3 text-sm text-red-700">{dateMessage}</p>}
         </div>
       </Card>
 
       {removing.length > 0 && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <p className="mb-1 font-medium">
+        <div className="rounded-lg border border-amber-500 bg-amber-50 px-4 py-3 text-amber-900">
+          <p className="mb-1 font-semibold">
             Saving removes {removing.length === 1 ? "this planned visit" : `these ${removing.length} planned visits`},
             which {removing.length === 1 ? "has" : "have"} notes or extras:
           </p>
@@ -551,9 +552,10 @@ export function AgreementForm({
               </li>
             ))}
           </ul>
-          <label className="mt-2 flex items-center gap-1.5">
+          <label className={choiceClasses}>
             <input
               type="checkbox"
+              className={choiceInputClasses}
               checked={removalConfirmed}
               onChange={(e) => setConfirmedRemoval(e.target.checked ? removalKey : "")}
             />
@@ -563,8 +565,8 @@ export function AgreementForm({
       )}
 
       {errors.length > 0 && (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          <p className="mb-1 font-medium">Please fix the following:</p>
+        <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-red-900">
+          <p className="mb-1 font-semibold">Please fix the following:</p>
           <ul className="list-disc pl-5">
             {errors.map((e) => (
               <li key={e}>{e}</li>

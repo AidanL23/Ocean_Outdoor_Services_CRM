@@ -92,12 +92,12 @@ export function ThresholdsForm({ initial }: { initial: ContactThresholds }) {
               >
                 {CONTACT_LEVELS[level].label}
               </span>
-              <span className="text-gray-600">{range}</span>
+              <span className="text-slate-600">{range}</span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mb-4 text-sm text-amber-700">Yellow must be more days than green.</p>
+        <p className="mb-4 text-sm text-amber-800">Yellow must be more days than green.</p>
       )}
 
       <div className="flex items-center gap-3">

@@ -1,3 +1,4 @@
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { supabase } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { NewProjectForm } from "./new-project-form";
@@ -17,7 +18,7 @@ export default async function NewJobPage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-6 text-xl font-semibold text-gray-900">New Project</h1>
+      <PageHeader back={<BackLink href="/projects">Projects</BackLink>} title="New project" />
       <Card>
         <NewProjectForm
           clients={clients ?? []}

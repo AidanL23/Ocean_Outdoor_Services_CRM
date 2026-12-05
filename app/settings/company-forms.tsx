@@ -118,7 +118,7 @@ export function LogoForm({ logoPath }: { logoPath: string | null }) {
     <div className="max-w-lg space-y-4">
       {logoPath ? (
         <div className="flex items-center gap-4">
-          <CompanyLogo path={logoPath} className="h-16 w-auto max-w-48 rounded border border-gray-200 object-contain p-1" />
+          <CompanyLogo path={logoPath} className="h-16 w-auto max-w-48 rounded-lg border border-slate-200 object-contain p-1" />
           <ConfirmButton
             action={removeLogo}
             label="Remove logo"
@@ -127,10 +127,17 @@ export function LogoForm({ logoPath }: { logoPath: string | null }) {
           />
         </div>
       ) : (
-        <p className="text-sm text-gray-500">No logo yet.</p>
+        <p className="text-sm text-slate-600">No logo yet.</p>
       )}
       <form action={formAction} className="space-y-3">
-        <Input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required aria-label="Logo file" />
+        <Input
+          name="logo"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          required
+          aria-label="Logo file"
+          className="file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:font-semibold file:text-slate-900"
+        />
         <SaveRow state={state} label={logoPath ? "Replace logo" : "Upload logo"} />
       </form>
     </div>
@@ -222,7 +229,7 @@ export function DocumentSettingsForm({ settings }: { settings: CompanySettings }
           required
         />
       </div>
-      <p className="-mt-2 mb-4 text-xs text-gray-500">Tax rate as a fraction: 0.07 is 7%, 0 is no tax.</p>
+      <p className="-mt-2 mb-4 text-xs text-slate-600">Tax rate as a fraction: 0.07 is 7%, 0 is no tax.</p>
       <div className="grid grid-cols-2 gap-x-4">
         <TextField
           name="next_project_number"

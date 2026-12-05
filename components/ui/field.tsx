@@ -39,3 +39,8 @@ export function Label({
 export function FieldGroup({ children }: { children: React.ReactNode }) {
   return <div className="mb-4">{children}</div>;
 }
+
+/** A radio button's or checkbox's label: the whole line is a 44px target. */
+export const choiceClasses = "inline-flex min-h-11 items-center gap-2";
+/** The radio button or checkbox inside it. */
+export const choiceInputClasses = "size-[18px] shrink-0";

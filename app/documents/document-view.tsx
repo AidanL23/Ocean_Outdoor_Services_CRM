@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle, CardRows, CardRow } from "@/components/ui/card";
 import { LinkButton, buttonClasses } from "@/components/ui/button";
+import { PageHeader, BackLink } from "@/components/ui/page-header";
+import { Toolbar, ToolbarSpacer } from "@/components/ui/toolbar";
+import { AddPanel } from "@/components/ui/add-panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -28,9 +31,9 @@ import { AddPaymentForm, EstimateStatusControls, FinaliseInvoiceButton, SaveSent
 
 function TotalRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={strong ? "flex justify-between border-t border-gray-200 pt-1 font-semibold" : "flex justify-between"}>
-      <dt className={strong ? undefined : "text-gray-500"}>{label}</dt>
-      <dd className="text-gray-900">{value}</dd>
+    <div className={strong ? "flex justify-between gap-2 py-1.5 text-base font-bold" : "flex justify-between gap-2 py-1.5"}>
+      <dt className={strong ? undefined : "text-slate-600"}>{label}</dt>
+      <dd className="tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -89,152 +92,165 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
   const madeInvoices = invoicesMade.data ?? [];
   const canDelete = estimate && paid.length === 0 && madeInvoices.length === 0;
 
+  // Edit, Download PDF and Save sent copy, in the middle of every toolbar.
+  const documentButtons = (
+    <>
+      {!locked && (
+        <LinkButton href={`${documentPath(type, doc.id)}/edit`} variant="secondary">
+          Edit
+        </LinkButton>
+      )}
+      {!draftInvoice && (
+        <>
+          {/* A plain link: a Next.js <Link> to a download leaves the router on the PDF's
+              address, and the page's server actions then post there and never finish. */}
+          <a href={`/api/documents/${doc.id}/pdf?download=1`} className={buttonClasses("secondary")}>
+            Download PDF
+          </a>
+          <SaveSentCopyButton documentId={doc.id} isDraftEstimate={estimate && doc.status === DRAFT_ESTIMATE_STATUS} />
+        </>
+      )}
+    </>
+  );
+
   return (
     <div>
-      {doc.jobs ? (
-        <Link href={`/projects/${doc.jobs.id}`} className="text-sm text-gray-500 hover:underline">
-          ← {projectNumberLabel(doc.jobs.project_number)} {doc.jobs.title}
-        </Link>
-      ) : (
-        doc.clients && (
-          <Link href={`/clients/${doc.clients.id}`} className="text-sm text-gray-500 hover:underline">
-            ← {doc.clients.name}
-          </Link>
-        )
-      )}
-      <div className="mb-6 mt-1 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">
+      <PageHeader
+        back={
+          doc.jobs ? (
+            <BackLink href={`/projects/${doc.jobs.id}`}>
+              {projectNumberLabel(doc.jobs.project_number)} {doc.jobs.title}
+            </BackLink>
+          ) : (
+            doc.clients && <BackLink href={`/clients/${doc.clients.id}`}>{doc.clients.name}</BackLink>
+          )
+        }
+        title={
+          <>
             {draftInvoice ? "Draft invoice" : `${label} ${invoiceNumberLabel(doc.number)}`}
-            {doc.title && <span className="font-normal text-gray-600"> · {doc.title}</span>}
-          </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
+            {doc.title && <span className="font-medium text-slate-600"> · {doc.title}</span>}
+          </>
+        }
+        meta={
+          <>
             <StatusBadge status={doc.status} />
             {/* The back link above names the project, or the client when there is none. */}
             {doc.jobs && doc.clients && (
-              <Link href={`/clients/${doc.clients.id}`} className="hover:underline">
+              <Link href={`/clients/${doc.clients.id}`} className="text-primary hover:underline">
                 {doc.clients.name}
               </Link>
             )}
             {fromEstimate.data && (
-              <Link href={`/estimates/${fromEstimate.data.id}`} className="hover:underline">
-                · from estimate {invoiceNumberLabel(fromEstimate.data.number)}
+              <Link href={`/estimates/${fromEstimate.data.id}`} className="text-primary hover:underline">
+                From estimate {invoiceNumberLabel(fromEstimate.data.number)}
               </Link>
             )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-start justify-end gap-2">
-          {!locked && (
-            <LinkButton href={`${documentPath(type, doc.id)}/edit`} variant="secondary">
-              Edit
-            </LinkButton>
-          )}
-          {!draftInvoice && (
-            <>
-          {/* A plain link: a Next.js <Link> to a download leaves the router on the PDF's
-              address, and the page's server actions then post there and never finish. */}
-          <a
-            href={`/api/documents/${doc.id}/pdf?download=1`}
-            className={buttonClasses("secondary")}
-          >
-            Download PDF
-          </a>
-          <SaveSentCopyButton documentId={doc.id} isDraftEstimate={estimate && doc.status === DRAFT_ESTIMATE_STATUS} />
-            </>
-          )}
-          {draftInvoice ? (
-            <FinaliseInvoiceButton invoiceId={doc.id} />
-          ) : estimate ? (
-            <EstimateStatusControls estimateId={doc.id} status={doc.status} />
-          ) : (
-            <InvoiceStatusControls invoiceId={doc.id} status={doc.status} today={today} />
-          )}
-          {estimate && doc.status !== "declined" && madeInvoices.length === 0 && (
+            <span>
+              {label} date: {formatDate(doc.invoice_date)}
+              {doc.due_date && ` · ${estimate ? "Good until" : "Due"}: ${formatDate(doc.due_date)}`}
+            </span>
+            {estimate && doc.due_date && doc.due_date < today && doc.status === "sent" && (
+              <span className="text-amber-800">Past its good-until date: mark it expired?</span>
+            )}
+            {madeInvoices.length > 0 && (
+              <span>
+                {"Invoiced as "}
+                {madeInvoices.map((inv, i) => (
+                  <span key={inv.id}>
+                    {i > 0 && ", "}
+                    <Link href={`/invoices/${inv.id}`} className="text-primary hover:underline">
+                      {invoiceNumberLabel(inv.number)}
+                    </Link>
+                  </span>
+                ))}
+              </span>
+            )}
+          </>
+        }
+      />
+
+      {draftInvoice ? (
+        <Toolbar>
+          <FinaliseInvoiceButton invoiceId={doc.id} />
+          {documentButtons}
+        </Toolbar>
+      ) : estimate ? (
+        <Toolbar>
+          {doc.status !== "declined" && madeInvoices.length === 0 && (
             <form action={createInvoiceFromEstimate.bind(null, doc.id)}>
               <SubmitButton pendingLabel="Creating…">Create invoice</SubmitButton>
             </form>
           )}
-        </div>
-      </div>
+          {documentButtons}
+          <ToolbarSpacer />
+          <EstimateStatusControls estimateId={doc.id} status={doc.status} />
+        </Toolbar>
+      ) : (
+        <InvoiceStatusControls invoiceId={doc.id} status={doc.status} today={today}>
+          {documentButtons}
+        </InvoiceStatusControls>
+      )}
 
       {doc.status_reason && (
-        <p className="mb-4 rounded-md border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700">
+        <p className="mb-4 rounded-xl border border-line bg-white px-4 py-3 text-slate-700">
           {invoiceStatusLabel(doc.status)}
           {doc.status_date && ` on ${formatDate(doc.status_date)}`}: {doc.status_reason}
           {locked && " · A void invoice can't be edited. Make a new invoice if it's needed."}
         </p>
       )}
 
-      <div className="mb-4 text-sm text-gray-500">
-        {label} date: {formatDate(doc.invoice_date)}
-        {doc.due_date && ` · ${estimate ? "Good until" : "Due"}: ${formatDate(doc.due_date)}`}
-        {estimate && doc.due_date && doc.due_date < today && doc.status === "sent" && (
-          <span className="ml-2 text-amber-700">Past its good-until date: mark it expired?</span>
-        )}
-        {madeInvoices.length > 0 && (
-          <>
-            {" · Invoiced as "}
-            {madeInvoices.map((inv, i) => (
-              <span key={inv.id}>
-                {i > 0 && ", "}
-                <Link href={`/invoices/${inv.id}`} className="text-primary hover:underline">
-                  {invoiceNumberLabel(inv.number)}
-                </Link>
-              </span>
-            ))}
-          </>
-        )}
-      </div>
-
-      <div className="mb-6 grid gap-6 md:grid-cols-2">
+      <div className="mb-4 grid items-start gap-4 md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
         {!draftInvoice && (
         <Card>
-          <CardTitle>{estimate ? "Deposit received" : "Payments"}</CardTitle>
-          {paid.length > 0 ? (
-            <ul className="space-y-2">
-              {paid.map((p) => (
-                <li key={p.id} className="flex items-start justify-between gap-2 text-sm">
-                  <div>
-                    <span className="font-medium text-gray-900">{formatMoney(Number(p.amount))}</span>{" "}
-                    <span className="text-gray-500">
-                      on {formatDate(p.payment_date)}
-                      {p.is_deposit && !estimate && " (deposit)"}
-                      {p.method && ` · ${p.method}`}
-                      {p.note && ` · ${p.note}`}
-                    </span>
-                  </div>
-                  {!locked && (
-                    <ConfirmButton
-                      action={deletePayment.bind(null, doc.id, p.id)}
-                      label="Remove"
-                      question={`Remove the ${formatMoney(Number(p.amount))} payment?`}
-                      confirmLabel="Remove payment"
-                      size="sm"
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-gray-500">{estimate ? "No deposit recorded." : "No payments recorded."}</p>
-          )}
-          {estimate && (
-            <p className="mt-2 text-xs text-gray-500">
-              A deposit recorded here moves to the invoice created from this estimate, where it&apos;s subtracted.
-            </p>
-          )}
-          {!locked && madeInvoices.length === 0 && (
-            <AddPaymentForm documentId={doc.id} today={today} isEstimate={estimate} />
-          )}
-          {madeInvoices.length > 0 && (
-            <p className="mt-2 text-xs text-gray-500">Record further payments on the invoice.</p>
-          )}
+          <AddPanel
+            title={estimate ? "Deposit received" : "Payments"}
+            addLabel={estimate ? "Record deposit" : "Record payment"}
+            canAdd={!locked && madeInvoices.length === 0}
+            form={<AddPaymentForm documentId={doc.id} today={today} isEstimate={estimate} />}
+          >
+            {paid.length > 0 ? (
+              <CardRows>
+                {paid.map((p) => (
+                  <CardRow key={p.id} className="items-start">
+                    <div className="min-w-0">
+                      <span className="font-semibold">{formatMoney(Number(p.amount))}</span>{" "}
+                      <span className="text-slate-600">
+                        on {formatDate(p.payment_date)}
+                        {p.is_deposit && !estimate && " (deposit)"}
+                        {p.method && ` · ${p.method}`}
+                        {p.note && ` · ${p.note}`}
+                      </span>
+                    </div>
+                    {!locked && (
+                      <ConfirmButton
+                        action={deletePayment.bind(null, doc.id, p.id)}
+                        label="Remove"
+                        question={`Remove the ${formatMoney(Number(p.amount))} payment?`}
+                        confirmLabel="Remove payment"
+                        size="sm"
+                      />
+                    )}
+                  </CardRow>
+                ))}
+              </CardRows>
+            ) : (
+              <p className="text-slate-600">{estimate ? "No deposit recorded." : "No payments recorded."}</p>
+            )}
+            {estimate && (
+              <p className="mt-2 text-xs text-slate-600">
+                A deposit recorded here moves to the invoice created from this estimate, where it&apos;s subtracted.
+              </p>
+            )}
+            {madeInvoices.length > 0 && (
+              <p className="mt-2 text-xs text-slate-600">Record further payments on the invoice.</p>
+            )}
+          </AddPanel>
         </Card>
         )}
 
         <Card>
           <CardTitle>Totals</CardTitle>
-          <dl className="space-y-1 text-sm">
+          <dl className="divide-y divide-slate-200 border-t border-slate-200">
             {taxRate > 0 && <TotalRow label="Subtotal" value={formatMoney(totals.subtotal)} />}
             {taxRate > 0 && <TotalRow label={`Tax (${formatTaxRate(taxRate)})`} value={formatMoney(totals.tax)} />}
             <TotalRow label={estimate ? "Expected project price" : "Total"} value={formatMoney(totals.total)} strong />
@@ -257,7 +273,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
       </div>
 
       {!draftInvoice && (
-      <Card className="mb-6">
+      <Card className="mb-4">
         <CardTitle>Saved PDFs (as sent)</CardTitle>
         <SentDocuments
           files={pdfs.data ?? []}
@@ -266,12 +282,12 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
       </Card>
       )}
 
-      <Card className="mb-6">
+      <Card className="mb-4">
         <CardTitle>Preview</CardTitle>
         <iframe
           src={`/api/documents/${doc.id}/html`}
           title={`${label} ${invoiceNumberLabel(doc.number)} preview`}
-          className="h-[1100px] w-full rounded border border-gray-200"
+          className="h-[1100px] w-full rounded-lg border border-slate-200"
         />
       </Card>
 
@@ -298,7 +314,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
               confirmLabel="Delete estimate"
             />
           ) : (
-            <p className="text-sm text-gray-600">
+            <p className="text-slate-600">
               {paid.length > 0
                 ? "This estimate has a deposit recorded, so it can't be deleted. Mark it declined instead."
                 : "An invoice was created from this estimate, so it can't be deleted."}
