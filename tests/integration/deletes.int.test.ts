@@ -44,7 +44,7 @@ describe("deleteClient", () => {
     const propertyId = await makeProperty(clientId);
     const invoiceId = await makeInvoice(clientId);
 
-    await expect(deleteClient(clientId)).rejects.toThrow(/has invoices.*Past Client/);
+    await expect(deleteClient(clientId)).rejects.toThrow(/has invoices.*Past client/);
 
     expect(await findRow("clients", clientId)).not.toBeNull();
     expect(await findRow("properties", propertyId)).not.toBeNull();
