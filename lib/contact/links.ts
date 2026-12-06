@@ -3,10 +3,13 @@
  * extension, two numbers or a note would dial the wrong number, so they stay as text).
  */
 export function telHref(phone: string): string | null {
-  if (!/^\+?[0-9\s().-]+$/.test(phone.trim())) return null;
+  // A "+" only starts a number. Without one the number is local (7 to 11 digits, so two
+  // short numbers run together don't pass); with one it's international (up to 15).
+  if (!/^(\+[0-9\s().-]+|[0-9\s().-]+)$/.test(phone.trim())) return null;
   const digits = phone.replace(/[^0-9+]/g, "");
   const count = digits.replace("+", "").length;
-  return count >= 7 && count <= 15 ? `tel:${digits}` : null;
+  const max = digits.startsWith("+") ? 15 : 11;
+  return count >= 7 && count <= max ? `tel:${digits}` : null;
 }
 
 /** A map search for a property's address, or null when it's blank. */

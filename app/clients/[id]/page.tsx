@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { Card, CardTitle, CardHeader, CardRows, CardRow, cardActionClasses, tapLinkClasses } from "@/components/ui/card";
+import { Card, CardTitle, CardHeader, CardRows, CardRow, cardActionClasses, tapLinkClasses, EmptyCard } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { AddPanel, CancelAdd } from "@/components/ui/add-panel";
@@ -202,9 +202,11 @@ export default async function ClientDetailPage({
             )}
           </Card>
 
-          <Card>
-            <CardTitle>Estimates</CardTitle>
-            {estimates.length > 0 ? (
+          {estimates.length === 0 ? (
+            <EmptyCard title="Estimates">No estimates yet. Make one from a project&apos;s page.</EmptyCard>
+          ) : (
+            <Card>
+              <CardTitle>Estimates</CardTitle>
               <CardRows>
                 {estimates.map((est) => (
                   <CardRow key={est.id}>
@@ -218,14 +220,14 @@ export default async function ClientDetailPage({
                   </CardRow>
                 ))}
               </CardRows>
-            ) : (
-              <p className="text-slate-600">No estimates yet. Make one from a project&apos;s page.</p>
-            )}
-          </Card>
+            </Card>
+          )}
 
-          <Card>
-            <CardTitle>Invoices</CardTitle>
-            {realInvoices.length > 0 ? (
+          {realInvoices.length === 0 ? (
+            <EmptyCard title="Invoices">No invoices yet.</EmptyCard>
+          ) : (
+            <Card>
+              <CardTitle>Invoices</CardTitle>
               <CardRows>
                 {realInvoices.map((inv) => (
                   <CardRow key={inv.id}>
@@ -236,15 +238,17 @@ export default async function ClientDetailPage({
                   </CardRow>
                 ))}
               </CardRows>
-            ) : (
-              <p className="text-slate-600">No invoices yet.</p>
-            )}
-          </Card>
+            </Card>
+          )}
 
-          <Card>
-            <CardTitle>Saved PDFs (as sent)</CardTitle>
-            <SentDocuments files={savedPdfs} />
-          </Card>
+          {savedPdfs.length === 0 ? (
+            <EmptyCard title="Saved PDFs (as sent)">No PDFs saved yet.</EmptyCard>
+          ) : (
+            <Card>
+              <CardTitle>Saved PDFs (as sent)</CardTitle>
+              <SentDocuments files={savedPdfs} />
+            </Card>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 max-md:contents">

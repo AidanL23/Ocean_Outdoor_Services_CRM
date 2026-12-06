@@ -122,12 +122,12 @@ export function InvoiceStatusControls({
         </div>
         {errorFor === asking && <ErrorText error={state.error} />}
       </form>
-      ) : (
-        errorFor === quick && state.error && (
-          <div className="mb-4">
-            <ErrorText error={state.error} />
-          </div>
-        )
+      ) : null}
+      {/* Shown even while the Void or Uncollectible box is open. */}
+      {errorFor === quick && state.error && (
+        <div className="mb-4">
+          <ErrorText error={state.error} />
+        </div>
       )}
     </>
   );

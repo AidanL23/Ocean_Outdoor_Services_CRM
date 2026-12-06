@@ -28,6 +28,16 @@ export function CardTitle({
   );
 }
 
+/** A card with nothing in it yet: the title and the empty message share one line. */
+export function EmptyCard({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Card className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+      <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+      <p className="text-slate-600">{children}</p>
+    </Card>
+  );
+}
+
 /**
  * A card title with an action on the right, e.g. "+ New project". The action is 44px
  * high; the negative margin keeps the title and the list below where a plain CardTitle

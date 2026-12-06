@@ -233,71 +233,6 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
           </dl>
         </Card>
 
-        <Card className="md:col-span-2">
-          <CardHeader
-            title="Contracts"
-            action={
-              <form action={createContract.bind(null, id)}>
-                <SubmitButton variant="secondary" pendingLabel="Creating…">
-                  New contract
-                </SubmitButton>
-              </form>
-            }
-          />
-          {contracts.data.length > 0 ? (
-            <CardRows className="mb-4">
-              {contracts.data.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                  <Link href={`/contracts/${c.id}`} className="font-semibold text-primary hover:underline">
-                    Contract V{c.version}
-                  </Link>
-                  <StatusBadge status={c.status} />
-                  <span className="text-slate-600">
-                    made {formatDate(calendarDate(new Date(c.created_at), APP_TIME_ZONE))}
-                  </span>
-                </li>
-              ))}
-            </CardRows>
-          ) : (
-            <p className="mb-4 text-slate-600">
-              None yet. &quot;New contract&quot; makes one from this agreement, with the standard wording from
-              settings. Accepting it activates a draft agreement.
-            </p>
-          )}
-          {contractPdfs.data.length > 0 && (
-            <>
-              <h3 className="mb-2 font-semibold">Saved PDFs (as sent)</h3>
-              <SentDocuments files={contractPdfs.data} />
-            </>
-          )}
-        </Card>
-
-        {parts.length > 0 && (
-          <Card className="md:col-span-2">
-            <CardTitle>Schedule</CardTitle>
-            <Table>
-              <Thead>
-                <Th>From</Th>
-                <Th>To</Th>
-                <Th>How often</Th>
-                <Th>Price per visit</Th>
-                <Th>Visits</Th>
-              </Thead>
-              <tbody>
-                {parts.map((p) => (
-                  <Tr key={p.id}>
-                    <Td>{formatDate(p.start_date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</Td>
-                    <Td>{formatDate(p.end_date)}</Td>
-                    <Td>{intervalLabel(p.interval_weeks)}</Td>
-                    <Td>{formatMoney(p.price_per_visit)}</Td>
-                    <Td>{visits.filter((v) => v.schedule_part_id === p.id).length}</Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </Table>
-          </Card>
-        )}
-
         {recording ? (
           <Card className="order-first md:order-none md:col-span-2">
             <CardTitle>Visits and extras</CardTitle>
@@ -371,6 +306,71 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
               />
             </Card>
           )
+        )}
+
+        <Card className="md:col-span-2">
+          <CardHeader
+            title="Contracts"
+            action={
+              <form action={createContract.bind(null, id)}>
+                <SubmitButton variant="secondary" pendingLabel="Creating…">
+                  New contract
+                </SubmitButton>
+              </form>
+            }
+          />
+          {contracts.data.length > 0 ? (
+            <CardRows className="mb-4">
+              {contracts.data.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                  <Link href={`/contracts/${c.id}`} className="font-semibold text-primary hover:underline">
+                    Contract V{c.version}
+                  </Link>
+                  <StatusBadge status={c.status} />
+                  <span className="text-slate-600">
+                    made {formatDate(calendarDate(new Date(c.created_at), APP_TIME_ZONE))}
+                  </span>
+                </li>
+              ))}
+            </CardRows>
+          ) : (
+            <p className="mb-4 text-slate-600">
+              None yet. &quot;New contract&quot; makes one from this agreement, with the standard wording from
+              settings. Accepting it activates a draft agreement.
+            </p>
+          )}
+          {contractPdfs.data.length > 0 && (
+            <>
+              <h3 className="mb-2 font-semibold">Saved PDFs (as sent)</h3>
+              <SentDocuments files={contractPdfs.data} />
+            </>
+          )}
+        </Card>
+
+        {parts.length > 0 && (
+          <Card className="md:col-span-2">
+            <CardTitle>Schedule</CardTitle>
+            <Table>
+              <Thead>
+                <Th>From</Th>
+                <Th>To</Th>
+                <Th>How often</Th>
+                <Th>Price per visit</Th>
+                <Th>Visits</Th>
+              </Thead>
+              <tbody>
+                {parts.map((p) => (
+                  <Tr key={p.id}>
+                    <Td>{formatDate(p.start_date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</Td>
+                    <Td>{formatDate(p.end_date)}</Td>
+                    <Td>{intervalLabel(p.interval_weeks)}</Td>
+                    <Td>{formatMoney(p.price_per_visit)}</Td>
+                    <Td>{visits.filter((v) => v.schedule_part_id === p.id).length}</Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          </Card>
         )}
 
         <Card className="md:col-span-2">

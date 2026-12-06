@@ -285,7 +285,7 @@ export default async function ClientsPage({
           <tbody>
             {clients.map((client) => (
               <Tr key={client.id}>
-                <Td>
+                <Td className="whitespace-nowrap">
                   <Link
                     href={`/clients/${client.id}`}
                     className="font-semibold text-primary hover:underline"
@@ -294,7 +294,7 @@ export default async function ClientsPage({
                   </Link>
                 </Td>
                 <Td className="whitespace-nowrap">{client.phone ? <PhoneLink phone={client.phone} /> : "—"}</Td>
-                <Td className="[overflow-wrap:anywhere]">{client.email ? <EmailLink email={client.email} /> : "—"}</Td>
+                <Td className="whitespace-nowrap">{client.email ? <EmailLink email={client.email} /> : "—"}</Td>
                 <Td>
                   <ClientStatusBadge status={client.status} />
                 </Td>

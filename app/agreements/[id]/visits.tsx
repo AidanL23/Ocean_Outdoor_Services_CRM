@@ -259,10 +259,10 @@ export function VisitItem({
               </Button>
             )}
           </form>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setMode(mode === "edit" ? "view" : "edit")}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setMode(mode === "edit" ? "view" : "edit")}>
             Edit
           </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setMode(mode === "extra" ? "view" : "extra")}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setMode(mode === "extra" ? "view" : "extra")}>
             Add extra
           </Button>
           {visit.status === "planned" && !isFinal(visit.billed) && (

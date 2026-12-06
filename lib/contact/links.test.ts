@@ -20,6 +20,11 @@ describe("telHref", () => {
     expect(telHref("555-01")).toBeNull();
     expect(telHref("5551112222 5553334444")).toBeNull();
   });
+
+  it("doesn't link two short numbers run together or a + in the middle", () => {
+    expect(telHref("555-1234 555-5678")).toBeNull();
+    expect(telHref("555+1234567")).toBeNull();
+  });
 });
 
 describe("mailtoHref", () => {

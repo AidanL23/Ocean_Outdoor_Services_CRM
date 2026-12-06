@@ -87,7 +87,7 @@ export default async function SettingsPage() {
           <CardTitle>Last contact colours</CardTitle>
           <p className="mb-4 text-sm text-slate-600">
             Colours the Last contact column by days since the most recent activity note. These
-            colours apply to leads and active clients. Declined and past clients stay grey.
+            colours apply to leads and active clients. Declined and past clients are not coloured.
           </p>
           <ThresholdsForm initial={thresholds} />
         </Card>
