@@ -26,7 +26,7 @@ export function SaveContractCopyButton({ contractId, isDraft }: { contractId: st
       >
         {pending ? "Saving PDF…" : "Save sent copy"}
       </Button>
-      {state.saved && !pending && <p className="text-xs text-emerald-700">Saved.</p>}
+      {state.saved && !pending && <p className="text-xs text-green-800">Saved.</p>}
       <ErrorText error={state.error} />
     </form>
   );
@@ -41,7 +41,7 @@ export function ContractStatusControls({ contractId, status }: { contractId: str
   return (
     <div className="flex flex-col items-end gap-1">
       <form action={formAction} className="flex flex-wrap items-center justify-end gap-1">
-        <span className="mr-1 text-xs text-gray-500">Mark as</span>
+        <span className="mr-1 text-xs text-slate-600">Mark as</span>
         {CONTRACT_STATUSES.filter((s) => s.value !== status).map((s) => (
           <Button
             key={s.value}
@@ -49,7 +49,7 @@ export function ContractStatusControls({ contractId, status }: { contractId: str
             name="status"
             value={s.value}
             variant="ghost"
-            className="px-2 py-1 text-xs"
+            size="sm"
             disabled={pending}
           >
             {s.label}
@@ -87,7 +87,7 @@ export function ContractWordingEditForm({
   return (
     <form action={formAction}>
       <PlaceholderHelp placeholders={CONTRACT_PLACEHOLDERS} />
-      <p className="mb-4 text-xs text-gray-500">
+      <p className="mb-4 text-xs text-slate-600">
         A line starting with &quot;- &quot; prints as a bullet. The prices, visits, schedule and calendar come from the
         agreement: edit the agreement to change them.
       </p>

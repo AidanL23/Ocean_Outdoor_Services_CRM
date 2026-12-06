@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Input, Textarea, Label, FieldGroup } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
+import { CancelAdd, useCloseAddPanel } from "@/components/ui/add-panel";
 import { deleteActivityNote, updateActivityNote, type NoteFormState } from "@/app/clients/actions";
 
 const initialState: NoteFormState = { error: null };
@@ -20,10 +21,14 @@ export function ActivityNoteFormFields({ action, defaultContactDate, maxContactD
   // Whether the user picked a contact time. If not, the server saves the note with
   // the time it's saved, not the minute the page loaded.
   const [dateChanged, setDateChanged] = useState(false);
+  const closePanel = useCloseAddPanel();
   const [state, formAction, pending] = useActionState(
     async (prev: NoteFormState, formData: FormData) => {
       const result = await action(prev, formData);
-      if (!result.error) setDateChanged(false);
+      if (!result.error) {
+        setDateChanged(false);
+        closePanel();
+      }
       return result;
     },
     initialState
@@ -35,7 +40,7 @@ export function ActivityNoteFormFields({ action, defaultContactDate, maxContactD
   return (
     <form action={formAction} className="space-y-2">
       <FieldGroup>
-        <Label htmlFor="content">Add Note</Label>
+        <Label htmlFor="content">Note</Label>
         <Textarea id="content" name="content" rows={2} required defaultValue={values?.content} />
       </FieldGroup>
       <div className="grid gap-x-3 sm:grid-cols-2">
@@ -58,10 +63,11 @@ export function ActivityNoteFormFields({ action, defaultContactDate, maxContactD
           <input type="hidden" name="contact_date_changed" value={dateChanged ? "1" : ""} />
         </FieldGroup>
       </div>
-      <div className="flex items-center gap-3">
-        <Button type="submit" variant="secondary" disabled={pending}>
-          {pending ? "Saving…" : "Add Note"}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Save note"}
         </Button>
+        <CancelAdd />
         <p id="note-form-error" aria-live="polite" className="text-sm text-red-700">
           {state.error}
         </p>
@@ -69,8 +75,6 @@ export function ActivityNoteFormFields({ action, defaultContactDate, maxContactD
     </form>
   );
 }
-
-const small = "px-2 py-1 text-xs";
 
 /**
  * One saved note with Edit (inline form) and Delete (behind a confirmation).
@@ -102,11 +106,12 @@ export function EditableNote({
 
   if (!editing) {
     return (
-      <li className="text-sm text-gray-700">
-        <div className="flex items-start justify-between gap-2">
-          <div>{note.content}</div>
+      <li className="py-2.5">
+        <div>{note.content}</div>
+        <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+          <span className="min-w-0">{meta}</span>
           <div className="flex shrink-0 gap-1">
-            <Button type="button" variant="ghost" className={small} onClick={() => setEditing(true)}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
               Edit
             </Button>
             <ConfirmButton
@@ -114,18 +119,17 @@ export function EditableNote({
               label="Delete"
               question="Delete this note?"
               confirmLabel="Delete note"
-              className={small}
+              size="sm"
             />
           </div>
         </div>
-        <div className="text-xs text-gray-400">{meta}</div>
       </li>
     );
   }
 
   return (
-    <li>
-      <form action={formAction} className="space-y-2 rounded-md border border-gray-200 bg-gray-50 p-3">
+    <li className="py-2.5">
+      <form action={formAction} className="space-y-2 rounded-lg bg-slate-100 p-3">
         <FieldGroup>
           <Label htmlFor={`${prefix}_content`}>Note</Label>
           <Textarea
@@ -154,7 +158,7 @@ export function EditableNote({
           </FieldGroup>
         </div>
         <div className="flex items-center gap-2">
-          <Button type="submit" variant="secondary" disabled={pending}>
+          <Button type="submit" disabled={pending}>
             {pending ? "Saving…" : "Save"}
           </Button>
           <Button type="button" variant="ghost" onClick={() => setEditing(false)}>

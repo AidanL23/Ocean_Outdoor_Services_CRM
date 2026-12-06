@@ -67,10 +67,10 @@ export function DocumentDetailsForm({
   return (
     <form action={formAction}>
       <dl className="mb-4 grid grid-cols-[6rem_1fr] gap-y-1 text-sm">
-        <dt className="font-medium text-gray-700">Client</dt>
-        <dd className="text-gray-900">{clientName}</dd>
-        <dt className="font-medium text-gray-700">Project</dt>
-        <dd className="text-gray-900">{projectLabel}</dd>
+        <dt className="font-medium text-slate-700">Client</dt>
+        <dd className="text-slate-900">{clientName}</dd>
+        <dt className="font-medium text-slate-700">Project</dt>
+        <dd className="text-slate-900">{projectLabel}</dd>
       </dl>
       <FieldGroup>
         <Label htmlFor="title">Title</Label>
@@ -80,7 +80,7 @@ export function DocumentDetailsForm({
         <Label htmlFor="summary">Summary (a blank line starts a new paragraph)</Label>
         <Textarea id="summary" name="summary" rows={4} defaultValue={text("summary")} />
       </FieldGroup>
-      <div className="grid grid-cols-3 gap-x-4">
+      <div className="grid gap-x-4 sm:grid-cols-3">
         <FieldGroup>
           <Label htmlFor="invoice_date">{estimate ? "Estimate date" : "Invoice date"}</Label>
           <Input
@@ -143,7 +143,7 @@ export function DocumentDetailsForm({
           placeholder="e.g. Zelle to OceanOutdoorServices@gmail.com"
           defaultValue={text("payment_method_text")}
         />
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-slate-600">
           {estimate
             ? "Fills {payment_method} in the wording below."
             : 'Shown as "Preferred Payment Method:" on the invoice.'}
@@ -152,7 +152,7 @@ export function DocumentDetailsForm({
 
       {estimate ? (
         <>
-          <h2 className="mb-2 mt-6 text-sm font-semibold text-gray-900">Wording</h2>
+          <h2 className="mb-2 mt-6 text-sm font-semibold text-slate-900">Wording</h2>
           <PlaceholderHelp />
           <FieldGroup>
             <Label htmlFor="allowance_text">Allowance paragraph (shown only with an allowance)</Label>
@@ -176,7 +176,7 @@ export function DocumentDetailsForm({
 
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save Changes"}
+          {pending ? "Saving…" : "Save changes"}
         </Button>
         <LinkButton href={cancelHref} variant="ghost">
           Cancel

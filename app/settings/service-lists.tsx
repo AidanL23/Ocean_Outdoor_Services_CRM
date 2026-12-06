@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Input, Select } from "@/components/ui/field";
+import { Input, Select, choiceClasses, choiceInputClasses } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MONTH_NAMES } from "@/lib/agreements/constants";
@@ -51,7 +51,7 @@ function RowForm({
   return (
     <form
       action={formAction}
-      className={cn("grid items-center gap-2 border-b border-gray-100 py-2", columns, muted && "opacity-60")}
+      className={cn("grid items-center gap-2 border-b border-slate-200 py-2", columns, muted && "opacity-60")}
     >
       {children(state.error ? state.values : undefined)}
       <Button type="submit" variant="secondary" disabled={pending}>
@@ -77,8 +77,8 @@ function MonthSelect({ name, value, label }: { name: string; value: number | str
 
 function ActiveCheckbox({ checked }: { checked: boolean }) {
   return (
-    <label className="flex items-center gap-1.5 text-sm text-gray-700">
-      <input type="checkbox" name="active" defaultChecked={checked} />
+    <label className={cn(choiceClasses, "text-slate-700")}>
+      <input type="checkbox" className={choiceInputClasses} name="active" defaultChecked={checked} />
       Active
     </label>
   );
@@ -92,7 +92,7 @@ function Header({ columns, labels }: { columns: string; labels: string[] }) {
   return (
     <div
       className={cn(
-        "grid gap-2 border-b border-gray-200 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500",
+        "grid gap-2 border-b border-slate-200 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-600",
         columns
       )}
     >
@@ -105,7 +105,7 @@ function Header({ columns, labels }: { columns: string; labels: string[] }) {
 
 export function ServiceTypesList({ types, saveAction }: { types: ServiceType[]; saveAction: SaveAction }) {
   return (
-    <div className="text-sm">
+    <div className="overflow-x-auto text-sm">
       <Header columns={TYPE_COLUMNS} labels={["Name", "Season from", "to", "Order", "", ""]} />
       {types.map((t) => (
         <RowForm key={t.id} action={saveAction.bind(null, t.id)} columns={TYPE_COLUMNS} muted={!t.active} submitLabel="Save">
@@ -167,7 +167,7 @@ export function ServiceTypesList({ types, saveAction }: { types: ServiceType[]; 
 
 export function ServiceTasksList({ tasks, saveAction }: { tasks: ServiceTask[]; saveAction: SaveAction }) {
   return (
-    <div className="text-sm">
+    <div className="overflow-x-auto text-sm">
       <Header columns={TASK_COLUMNS} labels={["Name", "Order", "", ""]} />
       {tasks.map((t) => (
         <RowForm key={t.id} action={saveAction.bind(null, t.id)} columns={TASK_COLUMNS} muted={!t.active} submitLabel="Save">
@@ -211,7 +211,7 @@ export function ServiceTasksList({ tasks, saveAction }: { tasks: ServiceTask[]; 
 
 export function ExtraServicesList({ extras, saveAction }: { extras: ExtraService[]; saveAction: SaveAction }) {
   return (
-    <div className="text-sm">
+    <div className="overflow-x-auto text-sm">
       <Header columns={EXTRA_COLUMNS} labels={["Name", "Default price ($)", "Order", "", ""]} />
       {extras.map((e) => (
         <RowForm key={e.id} action={saveAction.bind(null, e.id)} columns={EXTRA_COLUMNS} muted={!e.active} submitLabel="Save">

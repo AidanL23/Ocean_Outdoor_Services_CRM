@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle, CardRows, CardRow, tapLinkClasses } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { PageHeader, BackLink } from "@/components/ui/page-header";
+import { AddPanel } from "@/components/ui/add-panel";
 import { LinkButton } from "@/components/ui/button";
 import { ActivityNotes, ActivityNoteForm, ACTIVITY_NOTE_COLUMNS } from "@/components/activity-log";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -55,84 +58,85 @@ export default async function JobDetailPage({
 
   return (
     <div>
-      <div className="mb-6 flex items-start justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">
-            <span className="text-gray-500">{projectNumberLabel(job.project_number)}</span> {job.title}
-          </h1>
-          <div className="mt-1 flex items-center gap-2 text-sm text-gray-500">
+      <PageHeader
+        back={job.clients && <BackLink href={`/clients/${job.clients.id}`}>{job.clients.name}</BackLink>}
+        title={
+          <>
+            {projectNumberLabel(job.project_number)} <span className="font-medium text-slate-600">· {job.title}</span>
+          </>
+        }
+        meta={
+          <>
             <StatusBadge status={job.status} />
+            {job.properties && <span>{job.properties.address}</span>}
+          </>
+        }
+        actions={
+          <>
             {job.clients && (
-              <Link href={`/clients/${job.clients.id}`} className="hover:underline">
-                {job.clients.name}
-              </Link>
+              <form action={createEstimate.bind(null, job.id)}>
+                <SubmitButton pendingLabel="Creating…">New estimate</SubmitButton>
+              </form>
             )}
-            {job.properties && <span>· {job.properties.address}</span>}
-          </div>
-        </div>
-        <div className="flex gap-2">
-          {job.clients && (
-            <form action={createEstimate.bind(null, job.id)}>
-              <SubmitButton pendingLabel="Creating…">New Estimate</SubmitButton>
-            </form>
-          )}
-          {job.clients && (
-            <LinkButton
-              href={`/invoices/new?client_id=${job.clients.id}&job_id=${job.id}`}
-              variant="secondary"
-            >
-              New Invoice
+            {job.clients && (
+              <LinkButton href={`/invoices/new?client_id=${job.clients.id}&job_id=${job.id}`} variant="secondary">
+                New invoice
+              </LinkButton>
+            )}
+            <LinkButton href={`/projects/${job.id}/edit`} variant="secondary">
+              Edit project
             </LinkButton>
-          )}
-          <LinkButton href={`/projects/${job.id}/edit`} variant="secondary">
-            Edit
-          </LinkButton>
-          <form
-            action={(job.status === ARCHIVED_JOB_STATUS ? unarchiveJob : archiveJob).bind(null, job.id)}
-          >
-            <SubmitButton variant="secondary" pendingLabel="Saving…">
-              {job.status === ARCHIVED_JOB_STATUS ? "Unarchive" : "Archive"}
-            </SubmitButton>
-          </form>
-        </div>
-      </div>
+            <form action={(job.status === ARCHIVED_JOB_STATUS ? unarchiveJob : archiveJob).bind(null, job.id)}>
+              <SubmitButton variant="quiet" pendingLabel="Saving…">
+                {job.status === ARCHIVED_JOB_STATUS ? "Unarchive" : "Archive"}
+              </SubmitButton>
+            </form>
+          </>
+        }
+      />
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardTitle>Scope of Work</CardTitle>
-          <p className="text-sm text-gray-700">
-            {job.scope_of_work || "No scope of work recorded."}
-          </p>
-        </Card>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex min-w-0 flex-[999_1_460px] flex-col gap-4">
+          <Card>
+            <CardTitle>Scope of work</CardTitle>
+            <p className="text-slate-700">{job.scope_of_work || "No scope of work recorded."}</p>
+          </Card>
 
-        <Card>
-          <CardTitle>Estimates and Invoices</CardTitle>
-          <ul className="space-y-2">
+          <Card>
+            <CardTitle>Estimates and invoices</CardTitle>
             {documents.length > 0 ? (
-              documents.map((d) => (
-                <li key={d.id} className="flex items-center justify-between text-sm">
-                  <Link href={documentPath(d.document_type, d.id)} className="font-medium text-emerald-700 hover:underline">
-                    {documentLabel(d.document_type)} {invoiceNumberLabel(d.number)}
-                  </Link>
-                  <StatusBadge status={d.status} />
-                </li>
-              ))
+              <CardRows>
+                {documents.map((d) => (
+                  <CardRow key={d.id}>
+                    <Link href={documentPath(d.document_type, d.id)} className={cn(tapLinkClasses, "text-primary hover:underline")}>
+                      {documentLabel(d.document_type)} {invoiceNumberLabel(d.number)}
+                    </Link>
+                    <StatusBadge status={d.status} />
+                  </CardRow>
+                ))}
+              </CardRows>
             ) : (
-              <li className="text-sm text-gray-500">None yet.</li>
+              <p className="text-slate-600">None yet.</p>
             )}
-          </ul>
-        </Card>
+          </Card>
 
-        <Card>
-          <CardTitle>Saved PDFs (as sent)</CardTitle>
-          <SentDocuments files={pdfs} />
-        </Card>
+          <Card>
+            <CardTitle>Saved PDFs (as sent)</CardTitle>
+            <SentDocuments files={pdfs} />
+          </Card>
+        </div>
 
-        <Card>
-          <CardTitle>Activity Log</CardTitle>
-          <ActivityNotes notes={notes} />
-          <ActivityNoteForm action={addActivityNote.bind(null, job.client_id!, job.id)} />
-        </Card>
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
+          <Card>
+            <AddPanel
+              title="Activity"
+              addLabel="Add note"
+              form={<ActivityNoteForm action={addActivityNote.bind(null, job.client_id!, job.id)} />}
+            >
+              <ActivityNotes notes={notes} />
+            </AddPanel>
+          </Card>
+        </div>
       </div>
     </div>
   );

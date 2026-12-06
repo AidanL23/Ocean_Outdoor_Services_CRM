@@ -1,3 +1,4 @@
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { supabase } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { NewInvoiceForm } from "./new-invoice-form";
@@ -20,7 +21,7 @@ export default async function NewInvoicePage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-6 text-xl font-semibold text-gray-900">New Invoice</h1>
+      <PageHeader back={<BackLink href="/invoices">Invoices</BackLink>} title="New invoice" />
       <Card>
         <NewInvoiceForm
           clients={clients}

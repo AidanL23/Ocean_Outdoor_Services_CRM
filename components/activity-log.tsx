@@ -22,15 +22,13 @@ export const ACTIVITY_NOTE_COLUMNS = "id, content, author, contact_date, created
 export function ActivityNotes({ notes }: { notes: Note[] | null }) {
   if (!notes || notes.length === 0) {
     return (
-      <ul className="mb-4 space-y-3">
-        <li className="text-sm text-gray-500">No notes yet.</li>
-      </ul>
+      <p className="text-slate-600">No notes yet.</p>
     );
   }
 
   const maxContactDate = `${calendarDate(new Date(), APP_TIME_ZONE)}T23:59`;
   return (
-    <ul className="mb-4 space-y-3">
+    <ul className="divide-y divide-slate-200 border-t border-slate-200">
       {notes.map((note) => {
         const backDated =
           note.created_at !== null &&

@@ -1,3 +1,4 @@
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
 import { archiveJob, deleteJob, updateJob } from "@/app/projects/actions";
@@ -56,7 +57,10 @@ export default async function EditJobPage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-6 text-xl font-semibold text-gray-900">Edit Project {projectNumberLabel(job.project_number)}</h1>
+      <PageHeader
+        back={<BackLink href={`/projects/${job.id}`}>{projectNumberLabel(job.project_number)} {job.title}</BackLink>}
+        title={`Edit project ${projectNumberLabel(job.project_number)}`}
+      />
       <Card>
         <form action={updateJob.bind(null, job.id)}>
           <FieldGroup>
@@ -74,7 +78,7 @@ export default async function EditJobPage({
               ))}
             </Select>
             {otherProperty && (
-              <p className="mt-1 text-sm text-amber-700">
+              <p className="mt-1 text-sm text-amber-800">
                 This project is linked to {otherProperty}, which isn&apos;t one of its client&apos;s properties. Saving
                 removes that link unless you choose one above.
               </p>
@@ -91,7 +95,7 @@ export default async function EditJobPage({
             </Select>
           </FieldGroup>
           <FieldGroup>
-            <Label htmlFor="scope_of_work">Scope of Work</Label>
+            <Label htmlFor="scope_of_work">Scope of work</Label>
             <Textarea
               id="scope_of_work"
               name="scope_of_work"
@@ -99,15 +103,15 @@ export default async function EditJobPage({
               defaultValue={job.scope_of_work ?? ""}
             />
           </FieldGroup>
-          <Button type="submit">Save Changes</Button>
+          <Button type="submit">Save changes</Button>
         </form>
       </Card>
 
-      <Card className="mt-6">
-        <CardTitle>Delete Project</CardTitle>
+      <Card className="mt-4">
+        <CardTitle>Delete project</CardTitle>
         {invoices.length > 0 || hasDeposit ? (
           <div className="space-y-3">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-600">
               {invoices.length > 0 ? (
                 <>
                   Invoice {invoiceNumbers} {invoices.length === 1 ? "uses" : "use"} this project, so it

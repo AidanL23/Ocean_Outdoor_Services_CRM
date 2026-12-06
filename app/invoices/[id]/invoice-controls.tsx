@@ -13,13 +13,12 @@ import {
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Td, Tr } from "@/components/ui/table";
 import { ErrorText } from "@/components/ui/error-text";
+import { Toolbar, ToolbarSpacer } from "@/components/ui/toolbar";
 import { keepOnError, type Kept } from "@/lib/form-state";
 
 type KeptState = Kept<InvoiceFormState>;
 
 const initial: KeptState = { error: null };
-const small = "px-2 py-1 text-xs";
-
 type Reasoned = "void" | "uncollectible";
 const REASONED: Record<Reasoned, { label: string; question: string; confirm: string }> = {
   void: {
@@ -28,50 +27,79 @@ const REASONED: Record<Reasoned, { label: string; question: string; confirm: str
     confirm: "Void invoice",
   },
   uncollectible: {
-    label: "Mark Uncollectible",
+    label: "Mark uncollectible",
     question: "Mark this invoice uncollectible? You can still mark it paid later.",
     confirm: "Mark uncollectible",
   },
 };
 
 /**
- * The invoice's status buttons: Mark Paid / Unpaid, and Void and Mark Uncollectible,
- * which ask for a reason and a date. Nothing shows on a void or draft invoice.
+ * The invoice's toolbar: Mark as paid / unpaid first, then the page's other buttons
+ * (children), then Void and Mark uncollectible, which ask for a reason and a date in a
+ * box under the toolbar. A void or draft invoice gets only the other buttons.
  */
 export function InvoiceStatusControls({
   invoiceId,
   status,
   today,
+  children,
 }: {
   invoiceId: string;
   status: string;
   /** Today in the business time zone (YYYY-MM-DD), the default date. */
   today: string;
+  children: React.ReactNode;
 }) {
   const [asking, setAsking] = useState<Reasoned | null>(null);
+  // The status whose form the error belongs to, so a refused Void doesn't show again
+  // under the toolbar after Cancel.
+  const [errorFor, setErrorFor] = useState<string | null>(null);
   const [state, formAction, pending] = useActionState(
     async (prev: KeptState, formData: FormData) => {
       const result = await keepOnError(changeInvoiceStatus(invoiceId, prev, formData), formData);
       if (result.saved) setAsking(null);
+      setErrorFor(result.saved ? null : String(formData.get("status")));
       return result;
     },
     initial
   );
 
-  if (status === "void" || status === "draft") return null;
+  if (status === "void" || status === "draft") return <Toolbar>{children}</Toolbar>;
 
-  if (asking) {
-    const text = REASONED[asking];
-    return (
+  const quick = status === "paid" ? "unpaid" : "paid";
+  const text = asking && REASONED[asking];
+  return (
+    <>
+      <Toolbar>
+        <form action={formAction}>
+          <input type="hidden" name="status" value={quick} />
+          <Button type="submit" variant={quick === "paid" ? "primary" : "secondary"} disabled={pending}>
+            Mark as {quick}
+          </Button>
+        </form>
+        {children}
+        <ToolbarSpacer />
+        {status === "unpaid" && (
+          <Button type="button" variant="quiet" aria-expanded={asking === "uncollectible"} onClick={() => setAsking("uncollectible")}>
+            {REASONED.uncollectible.label}
+          </Button>
+        )}
+        {status !== "paid" && (
+          <Button type="button" variant="quiet" aria-expanded={asking === "void"} onClick={() => setAsking("void")}>
+            {REASONED.void.label}
+          </Button>
+        )}
+      </Toolbar>
+      {text ? (
       <form
         action={formAction}
         role="alertdialog"
         aria-label={text.question}
-        className="w-full max-w-md space-y-2 rounded-md border border-red-200 bg-red-50 p-3"
+        className="mb-4 space-y-2 rounded-xl border border-red-300 bg-red-50 px-4 py-3.5"
       >
-        <p className="text-sm text-red-900">{text.question}</p>
+        <p className="font-semibold text-red-900">{text.question}</p>
         <input type="hidden" name="status" value={asking} />
-        <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">
+        <div className="grid gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
           <div>
             <Label htmlFor="status_reason">Reason</Label>
             <Input id="status_reason" name="status_reason" required defaultValue={state.values?.status_reason} />
@@ -85,38 +113,23 @@ export function InvoiceStatusControls({
           <Button type="submit" variant="danger" disabled={pending}>
             {pending ? "Saving…" : text.confirm}
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setAsking(null)}>
+          <Button type="button" variant="ghost" onClick={() => {
+              setAsking(null);
+              setErrorFor(null);
+            }}>
             Cancel
           </Button>
         </div>
-        <ErrorText error={state.error} />
+        {errorFor === asking && <ErrorText error={state.error} />}
       </form>
-    );
-  }
-
-  const quick = status === "paid" ? "unpaid" : "paid";
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex flex-wrap gap-2">
-        <form action={formAction}>
-          <input type="hidden" name="status" value={quick} />
-          <Button type="submit" variant={quick === "paid" ? "primary" : "secondary"} disabled={pending}>
-            Mark as {quick === "paid" ? "Paid" : "Unpaid"}
-          </Button>
-        </form>
-        {status === "unpaid" && (
-          <Button type="button" variant="secondary" onClick={() => setAsking("uncollectible")}>
-            {REASONED.uncollectible.label}
-          </Button>
-        )}
-        {status !== "paid" && (
-          <Button type="button" variant="secondary" onClick={() => setAsking("void")}>
-            {REASONED.void.label}
-          </Button>
-        )}
-      </div>
-      <ErrorText error={state.error} />
-    </div>
+      ) : null}
+      {/* Shown even while the Void or Uncollectible box is open. */}
+      {errorFor === quick && state.error && (
+        <div className="mb-4">
+          <ErrorText error={state.error} />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -173,7 +186,7 @@ function LineItemFields({
         <Input id={`${prefix}_qty`} name="qty" type="number" step="0.01" min="0" defaultValue={values?.qty ?? item?.qty ?? 1} />
       </div>
       <div>
-        <Label htmlFor={`${prefix}_unit_price`}>Unit Price</Label>
+        <Label htmlFor={`${prefix}_unit_price`}>Unit price</Label>
         <Input
           id={`${prefix}_unit_price`}
           name="unit_price"
@@ -209,7 +222,7 @@ export function AddLineItemForm({ invoiceId, defaultAction }: { invoiceId: strin
       <LineItemFields prefix="new" values={state.values} defaultAction={defaultAction} />
       <div className="col-span-full flex items-center gap-3">
         <Button type="submit" variant="secondary" disabled={pending}>
-          {pending ? "Adding…" : "Add Line Item"}
+          {pending ? "Adding…" : "Add line"}
         </Button>
         <ErrorText error={state.error} />
       </div>
@@ -253,7 +266,7 @@ export function LineItemRow({
         <Td colSpan={cells.length + 1}>
           <form
             action={formAction}
-            className="grid grid-cols-2 gap-2 rounded-md border border-gray-200 bg-gray-50 p-3 sm:grid-cols-3"
+            className="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-3 sm:grid-cols-3"
           >
             <LineItemFields prefix={`line_${itemId}`} item={item} values={state.values} />
             <div className="col-span-full flex items-center gap-2">
@@ -279,7 +292,7 @@ export function LineItemRow({
       <Td>
         {!locked && (
           <div className="flex justify-end gap-1">
-            <Button type="button" variant="ghost" className={small} onClick={() => setEditing(true)}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
               Edit
             </Button>
             {removable && (
@@ -288,7 +301,7 @@ export function LineItemRow({
                 label="Remove"
                 question={`Remove "${item.description}"?`}
                 confirmLabel="Remove line"
-                className={small}
+                size="sm"
               />
             )}
           </div>

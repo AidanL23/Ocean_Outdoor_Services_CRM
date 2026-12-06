@@ -1,15 +1,18 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* The app's colours and font, defined once (Phase 8 style list in the change brief).
+   Use them as Tailwind classes: bg-page, border-line, bg-primary, text-primary, bg-sidebar, text-ink.
+   Status badges use Tailwind's own green/amber/blue/red/slate shades (see
+   lib/badge-tones.ts). */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-page: #f3f5f9;
+  --color-line: #dbe1ea;
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e3a8a;
+  --color-sidebar: #0f1f3d;
+  --color-ink: #0f172a;
+  --color-focus: #2563eb;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
 /* The app is designed light-only (dark text throughout). The starter template's
@@ -20,7 +23,12 @@
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+/* One visible focus ring for every link, button and field. */
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }

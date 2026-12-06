@@ -1,3 +1,4 @@
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { createClient } from "@/app/clients/actions";
 import { Card } from "@/components/ui/card";
 import { Input, Label, FieldGroup } from "@/components/ui/field";
@@ -8,7 +9,7 @@ import { DEFAULT_CLIENT_STATUS } from "@/lib/clients/status";
 export default function NewClientPage() {
   return (
     <div className="max-w-lg">
-      <h1 className="mb-6 text-xl font-semibold text-gray-900">New Client</h1>
+      <PageHeader back={<BackLink href="/clients">Clients</BackLink>} title="New client" />
       <Card>
         <form action={createClient}>
           <FieldGroup>
@@ -24,7 +25,7 @@ export default function NewClientPage() {
             <Input id="email" name="email" type="email" />
           </FieldGroup>
           <ClientStatusSelect defaultValue={DEFAULT_CLIENT_STATUS} />
-          <Button type="submit">Create Client</Button>
+          <Button type="submit">Create client</Button>
         </form>
       </Card>
     </div>

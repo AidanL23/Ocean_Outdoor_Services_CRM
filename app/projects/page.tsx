@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/ui/page-header";
 import { supabase } from "@/lib/supabase/server";
+import { tapLinkClasses } from "@/components/ui/card";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { LinkButton } from "@/components/ui/button";
 import { ARCHIVED_JOB_STATUS } from "@/lib/jobs/status";
-import { plural } from "@/lib/utils";
+import { plural, cn } from "@/lib/utils";
 import { projectNumberLabel } from "@/lib/jobs/number";
 
 export const dynamic = "force-dynamic";
@@ -30,13 +32,10 @@ export default async function JobsPage({
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-gray-900">Projects</h1>
-        <LinkButton href="/projects/new">New Project</LinkButton>
-      </div>
+      <PageHeader title="Projects" actions={<LinkButton href="/projects/new">New project</LinkButton>} />
 
       {jobs.length === 0 ? (
-        <p className="text-sm text-gray-500">{archivedCount > 0 ? "No projects besides archived ones." : "No projects yet."}</p>
+        <p className="text-slate-600">{archivedCount > 0 ? "No projects besides archived ones." : "No projects yet."}</p>
       ) : (
         <Table>
           <Thead>
@@ -48,11 +47,11 @@ export default async function JobsPage({
           <tbody>
             {jobs.map((job) => (
               <Tr key={job.id}>
-                <Td className="text-gray-500">{projectNumberLabel(job.project_number)}</Td>
+                <Td className="whitespace-nowrap">{projectNumberLabel(job.project_number)}</Td>
                 <Td>
                   <Link
                     href={`/projects/${job.id}`}
-                    className="font-medium text-emerald-700 hover:underline"
+                    className={cn(tapLinkClasses, "font-semibold text-primary hover:underline")}
                   >
                     {job.title}
                   </Link>
@@ -68,10 +67,10 @@ export default async function JobsPage({
       )}
 
       {archivedCount > 0 && (
-        <p className="mt-4 text-sm">
+        <p className="mt-4">
           <Link
             href={showArchived ? "/projects" : "/projects?archived=1"}
-            className="text-emerald-700 hover:underline"
+            className="text-primary hover:underline"
           >
             {showArchived ? "Hide archived projects" : `Show ${plural(archivedCount, "archived project")}`}
           </Link>

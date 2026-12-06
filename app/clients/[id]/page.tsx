@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle, CardHeader, CardRows, CardRow, cardActionClasses, tapLinkClasses, EmptyCard } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/page-header";
+import { AddPanel, CancelAdd } from "@/components/ui/add-panel";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { Input, Textarea, Label, FieldGroup } from "@/components/ui/field";
-import { Button, LinkButton } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/button";
 import { StatusBadge, ClientStatusBadge, AgreementStatusBadge } from "@/components/ui/status-badge";
 import { ActivityNotes, ActivityNoteForm, ACTIVITY_NOTE_COLUMNS } from "@/components/activity-log";
 import { LastContactBadge } from "@/components/last-contact";
@@ -14,6 +18,7 @@ import { formatDate } from "@/lib/agreements/schedule";
 import { invoiceNumberLabel } from "@/lib/invoices/format";
 import { projectNumberLabel } from "@/lib/jobs/number";
 import { SentDocuments } from "@/components/sent-documents";
+import { PhoneLink, EmailLink, AddressLink } from "@/components/contact-links";
 
 export const dynamic = "force-dynamic";
 
@@ -95,10 +100,10 @@ export default async function ClientDetailPage({
 
   return (
     <div>
-      <div className="mb-6 flex items-start justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">{client.name}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
+      <PageHeader
+        title={client.name}
+        badges={
+          <>
             <ClientStatusBadge status={client.status} />
             <LastContactBadge
               lastContactAt={lastContact?.last_contact_at ?? null}
@@ -106,169 +111,204 @@ export default async function ClientDetailPage({
               thresholds={thresholds}
               now={new Date()}
             />
-            {client.phone && <span>{client.phone}</span>}
-            {client.email && <span>{client.email}</span>}
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <LinkButton href={`/invoices/new?client_id=${client.id}`} variant="primary">
-            New Invoice
-          </LinkButton>
-          <LinkButton href={`/clients/${client.id}/edit`} variant="secondary">
-            Edit
-          </LinkButton>
-        </div>
-      </div>
+          </>
+        }
+        meta={
+          (client.phone || client.email) && (
+            <>
+              {client.phone && <PhoneLink phone={client.phone} />}
+              {client.email && <EmailLink email={client.email} />}
+            </>
+          )
+        }
+        actions={
+          <>
+            <LinkButton href={`/invoices/new?client_id=${client.id}`}>New invoice</LinkButton>
+            <LinkButton href={`/clients/${client.id}/edit`} variant="secondary">
+              Edit client
+            </LinkButton>
+          </>
+        }
+      />
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardTitle>Properties</CardTitle>
-          <ul className="mb-4 space-y-2">
-            {properties && properties.length > 0 ? (
-              properties.map((p) => (
-                <li key={p.id} className="flex items-start justify-between gap-2 text-sm text-gray-700">
-                  <div>
-                    <div className="font-medium">{p.address}</div>
-                    {p.site_instructions && (
-                      <div className="text-gray-500">{p.site_instructions}</div>
-                    )}
-                  </div>
-                  <Link
-                    href={`/clients/${client.id}/properties/${p.id}/edit`}
-                    className="text-emerald-700 hover:underline"
-                  >
-                    Edit
-                  </Link>
-                </li>
-              ))
-            ) : (
-              <li className="text-sm text-gray-500">No properties yet.</li>
-            )}
-          </ul>
-          <form action={addProperty.bind(null, client.id)} className="space-y-2">
-            <FieldGroup>
-              <Label htmlFor="address">Add Property — Address</Label>
-              <Input id="address" name="address" required />
-            </FieldGroup>
-            <FieldGroup>
-              <Label htmlFor="site_instructions">Site Instructions</Label>
-              <Textarea id="site_instructions" name="site_instructions" rows={2} />
-            </FieldGroup>
-            <Button type="submit" variant="secondary">
-              Add Property
-            </Button>
-          </form>
-        </Card>
-
-        <Card>
-          <CardTitle>Service Agreements</CardTitle>
-          <ul className="mb-4 space-y-2">
+      {/* Two columns on a laptop: the client's work on the left, properties and notes on the right.
+          On a phone the columns dissolve into one list: agreements, properties, then the rest. */}
+      <div className="flex flex-wrap items-start gap-4 max-md:flex-col max-md:items-stretch">
+        <div className="flex min-w-0 flex-[999_1_460px] flex-col gap-4 max-md:contents">
+          <Card className="max-md:order-[-2]">
+            <CardHeader
+              title="Service agreements"
+              action={
+                <Link href={`/agreements/new?client_id=${client.id}`} className={cardActionClasses}>
+                  + New agreement
+                </Link>
+              }
+            />
             {agreements.length > 0 ? (
-              agreements.map((a) => (
-                <li key={a.id} className="flex items-start justify-between gap-2 text-sm">
-                  <div>
-                    <Link
-                      href={`/agreements/${a.id}`}
-                      className="font-medium text-emerald-700 hover:underline"
-                    >
-                      {a.service_types?.name ?? "Agreement"}
-                    </Link>{" "}
-                    <span className="text-gray-900">
-                      {agreementPriceLabel({
-                        ...a,
-                        partPrices: a.agreement_schedule_parts.map((p) => Number(p.price_per_visit)),
-                      })}
-                    </span>
-                    <div className="text-gray-500">
-                      {formatDate(a.start_date)} – {formatDate(a.end_date)}
+              <CardRows>
+                {agreements.map((a) => (
+                  <CardRow key={a.id}>
+                    <div className="min-w-0">
+                      {/* 44px high on a phone: it leads to the areas and tasks. */}
+                      <Link
+                        href={`/agreements/${a.id}`}
+                        className="inline-block py-3 font-semibold text-primary hover:underline md:inline md:py-0"
+                      >
+                        {a.service_types?.name ?? "Agreement"}
+                      </Link>
+                      <div className="text-slate-600">
+                        {formatDate(a.start_date)} – {formatDate(a.end_date)}
+                      </div>
                     </div>
-                  </div>
-                  <AgreementStatusBadge status={a.status} />
-                </li>
-              ))
+                    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                      <span className="font-semibold">
+                        {agreementPriceLabel({
+                          ...a,
+                          partPrices: a.agreement_schedule_parts.map((p) => Number(p.price_per_visit)),
+                        })}
+                      </span>
+                      <AgreementStatusBadge status={a.status} />
+                    </div>
+                  </CardRow>
+                ))}
+              </CardRows>
             ) : (
-              <li className="text-sm text-gray-500">No agreements yet.</li>
+              <p className="text-slate-600">No agreements yet.</p>
             )}
-          </ul>
-          <LinkButton href={`/agreements/new?client_id=${client.id}`} variant="secondary">
-            New Agreement
-          </LinkButton>
-        </Card>
+          </Card>
 
-        <Card>
-          <CardTitle>Projects</CardTitle>
-          <ul className="mb-4 space-y-2">
+          <Card>
+            <CardHeader
+              title="Projects"
+              action={
+                <Link href={`/projects/new?client_id=${client.id}`} className={cardActionClasses}>
+                  + New project
+                </Link>
+              }
+            />
             {jobs && jobs.length > 0 ? (
-              jobs.map((job) => (
-                <li key={job.id} className="flex items-center justify-between text-sm">
-                  <Link
-                    href={`/projects/${job.id}`}
-                    className="font-medium text-emerald-700 hover:underline"
-                  >
-                    <span className="text-gray-500">{projectNumberLabel(job.project_number)}</span> {job.title}
-                  </Link>
-                  <StatusBadge status={job.status} />
-                </li>
-              ))
+              <CardRows>
+                {jobs.map((job) => (
+                  <CardRow key={job.id}>
+                    <Link href={`/projects/${job.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>
+                      {projectNumberLabel(job.project_number)} · {job.title}
+                    </Link>
+                    <StatusBadge status={job.status} />
+                  </CardRow>
+                ))}
+              </CardRows>
             ) : (
-              <li className="text-sm text-gray-500">No projects yet.</li>
+              <p className="text-slate-600">No projects yet.</p>
             )}
-          </ul>
-          <LinkButton href={`/projects/new?client_id=${client.id}`} variant="secondary">
-            New Project
-          </LinkButton>
-        </Card>
+          </Card>
 
-        <Card>
-          <CardTitle>Estimates</CardTitle>
-          <ul className="space-y-2">
-            {estimates.length > 0 ? (
-              estimates.map((est) => (
-                <li key={est.id} className="flex items-center justify-between gap-2 text-sm">
-                  <Link href={`/estimates/${est.id}`} className="font-medium text-emerald-700 hover:underline">
-                    {invoiceNumberLabel(est.number)}
-                    {est.title && <span className="font-normal text-gray-600"> {est.title}</span>}
-                  </Link>
-                  <StatusBadge status={est.status} />
-                </li>
-              ))
-            ) : (
-              <li className="text-sm text-gray-500">No estimates yet. Make one from a project&apos;s page.</li>
-            )}
-          </ul>
-        </Card>
+          {estimates.length === 0 ? (
+            <EmptyCard title="Estimates">No estimates yet. Make one from a project&apos;s page.</EmptyCard>
+          ) : (
+            <Card>
+              <CardTitle>Estimates</CardTitle>
+              <CardRows>
+                {estimates.map((est) => (
+                  <CardRow key={est.id}>
+                    <span>
+                      <Link href={`/estimates/${est.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>
+                        {invoiceNumberLabel(est.number)}
+                      </Link>
+                      {est.title && <> {est.title}</>}
+                    </span>
+                    <StatusBadge status={est.status} />
+                  </CardRow>
+                ))}
+              </CardRows>
+            </Card>
+          )}
 
-        <Card>
-          <CardTitle>Invoices</CardTitle>
-          <ul className="space-y-2">
-            {realInvoices.length > 0 ? (
-              realInvoices.map((inv) => (
-                <li key={inv.id} className="flex items-center justify-between text-sm">
-                  <Link
-                    href={`/invoices/${inv.id}`}
-                    className="font-medium text-emerald-700 hover:underline"
-                  >
-                    {invoiceNumberLabel(inv.number)}
-                  </Link>
-                  <StatusBadge status={inv.status} />
-                </li>
-              ))
-            ) : (
-              <li className="text-sm text-gray-500">No invoices yet.</li>
-            )}
-          </ul>
-        </Card>
+          {realInvoices.length === 0 ? (
+            <EmptyCard title="Invoices">No invoices yet.</EmptyCard>
+          ) : (
+            <Card>
+              <CardTitle>Invoices</CardTitle>
+              <CardRows>
+                {realInvoices.map((inv) => (
+                  <CardRow key={inv.id}>
+                    <Link href={`/invoices/${inv.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>
+                      {invoiceNumberLabel(inv.number)}
+                    </Link>
+                    <StatusBadge status={inv.status} />
+                  </CardRow>
+                ))}
+              </CardRows>
+            </Card>
+          )}
 
-        <Card>
-          <CardTitle>Saved PDFs (as sent)</CardTitle>
-          <SentDocuments files={savedPdfs} />
-        </Card>
+          {savedPdfs.length === 0 ? (
+            <EmptyCard title="Saved PDFs (as sent)">No PDFs saved yet.</EmptyCard>
+          ) : (
+            <Card>
+              <CardTitle>Saved PDFs (as sent)</CardTitle>
+              <SentDocuments files={savedPdfs} />
+            </Card>
+          )}
+        </div>
 
-        <Card>
-          <CardTitle>Activity Log</CardTitle>
-          <ActivityNotes notes={notes} />
-          <ActivityNoteForm action={addActivityNote.bind(null, client.id, null)} />
-        </Card>
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 max-md:contents">
+          <Card className="max-md:order-[-1]">
+            <AddPanel
+              title="Properties"
+              addLabel="Add property"
+              form={
+                <form action={addProperty.bind(null, client.id)} className="space-y-2">
+                  <FieldGroup>
+                    <Label htmlFor="address">Address</Label>
+                    <Input id="address" name="address" required />
+                  </FieldGroup>
+                  <FieldGroup>
+                    <Label htmlFor="site_instructions">Site instructions</Label>
+                    <Textarea id="site_instructions" name="site_instructions" rows={2} />
+                  </FieldGroup>
+                  <div className="flex flex-wrap gap-2">
+                    <SubmitButton pendingLabel="Adding…">Add property</SubmitButton>
+                    <CancelAdd />
+                  </div>
+                </form>
+              }
+            >
+              {properties && properties.length > 0 ? (
+                <CardRows>
+                  {properties.map((p) => (
+                    <CardRow key={p.id} className="items-start">
+                      <div className="min-w-0">
+                        <div className="font-semibold">
+                          <AddressLink address={p.address} />
+                        </div>
+                        {p.site_instructions && <div className="text-slate-600">{p.site_instructions}</div>}
+                      </div>
+                      <Link
+                        href={`/clients/${client.id}/properties/${p.id}/edit`}
+                        className="inline-flex min-h-11 min-w-11 shrink-0 justify-end py-3 text-primary hover:underline md:min-h-0 md:min-w-0 md:py-0"
+                        aria-label={`Edit ${p.address}`}
+                      >
+                        Edit
+                      </Link>
+                    </CardRow>
+                  ))}
+                </CardRows>
+              ) : (
+                <p className="text-slate-600">No properties yet.</p>
+              )}
+            </AddPanel>
+          </Card>
+
+          <Card>
+            <AddPanel
+              title="Activity"
+              addLabel="Add note"
+              form={<ActivityNoteForm action={addActivityNote.bind(null, client.id, null)} />}
+            >
+              <ActivityNotes notes={notes} />
+            </AddPanel>
+          </Card>
+        </div>
       </div>
     </div>
   );

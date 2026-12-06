@@ -50,21 +50,19 @@ const isFinal = (billed: BilledOn | undefined) => billed !== undefined && billed
 export type ExtraOption = { id: string; name: string; default_price: number | null };
 
 const initial: Kept<VisitFormState> = { error: null, saved: false };
-const small = "px-2 py-1 text-xs";
-
 /** One extra under a visit or in a month's list, with Remove behind a confirmation. */
 export function ExtraLine({ extra, showDate }: { extra: ExtraRow; showDate?: boolean }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-sm">
-      <span className="text-gray-400">+</span>
+      <span className="text-slate-500">+</span>
       {showDate && (
-        <span className="w-24 tabular-nums text-gray-600">
+        <span className="w-24 tabular-nums text-slate-600">
           {formatDate(extra.date, { weekday: "short", month: "short", day: "numeric" })}
         </span>
       )}
-      <span className="text-gray-900">{extra.description}</span>
-      <span className="tabular-nums text-gray-900">{formatMoney(extra.price)}</span>
-      {extra.notes && <span className="text-gray-500">{extra.notes}</span>}
+      <span className="text-slate-900">{extra.description}</span>
+      <span className="tabular-nums text-slate-900">{formatMoney(extra.price)}</span>
+      {extra.notes && <span className="text-slate-600">{extra.notes}</span>}
       {extra.billed && <BilledTag billed={extra.billed} />}
       {!isFinal(extra.billed) && (
         <span className="ml-auto">
@@ -73,7 +71,7 @@ export function ExtraLine({ extra, showDate }: { extra: ExtraRow; showDate?: boo
             label="Remove"
             question={`Remove ${extra.description} (${formatMoney(extra.price)})?`}
             confirmLabel="Remove extra"
-            className={small}
+            size="sm"
           />
         </span>
       )}
@@ -118,7 +116,7 @@ export function ExtraForm({
 
   const prefix = visitId ?? "agreement";
   return (
-    <form action={formAction} className="mt-2 rounded-md border border-gray-200 bg-gray-50 p-3">
+    <form action={formAction} className="mt-2 rounded-lg bg-slate-100 p-3">
       <div className="grid gap-2 sm:grid-cols-[1fr_6rem_9rem]">
         <div>
           <Label htmlFor={`extra_${prefix}_choice`}>Extra</Label>
@@ -174,10 +172,10 @@ export function ExtraForm({
         <Input id={`extra_${prefix}_notes`} name="notes" defaultValue={state.values?.notes} />
       </div>
       <div className="mt-2 flex gap-2">
-        <Button type="submit" className={small} disabled={pending}>
+        <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Adding…" : "Add extra"}
         </Button>
-        <Button type="button" variant="ghost" className={small} onClick={onClose}>
+        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
           Cancel
         </Button>
       </div>
@@ -217,9 +215,9 @@ export function VisitItem({
   const future = visit.date > today;
 
   return (
-    <li className="border-b border-gray-100 py-2 last:border-b-0">
+    <li className="border-b border-slate-200 py-2 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="w-24 text-sm tabular-nums text-gray-900">
+        <span className="w-24 text-sm tabular-nums text-slate-900">
           {formatDate(visit.date, { weekday: "short", month: "short", day: "numeric" })}
         </span>
         <VisitStatusBadge status={visit.status} />
@@ -228,10 +226,11 @@ export function VisitItem({
             added
           </span>
         )}
-        {showPrice && <span className="text-sm tabular-nums text-gray-600">{formatMoney(visit.price)}</span>}
-        {visit.notes && <span className="text-sm text-gray-600 whitespace-pre-line">{visit.notes}</span>}
+        {showPrice && <span className="text-sm tabular-nums text-slate-600">{formatMoney(visit.price)}</span>}
+        {visit.notes && <span className="text-sm text-slate-600 whitespace-pre-line">{visit.notes}</span>}
         {visit.billed && <BilledTag billed={visit.billed} />}
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+        {/* On a phone the buttons take their own row, Done and Skip first. */}
+        <div className="flex w-full flex-wrap items-center gap-1.5 md:ml-auto md:w-auto">
           <form action={statusAction} className="flex gap-1.5">
             {visit.status === "planned" ? (
               <>
@@ -244,26 +243,26 @@ export function VisitItem({
                     type="submit"
                     name="status"
                     value="done"
-                    className={small}
+                    size="sm"
                     disabled={statusPending || future}
                   >
                     Done
                   </Button>
                 </span>
-                <Button type="submit" name="status" value="skipped" variant="secondary" className={small} disabled={statusPending}>
+                <Button type="submit" name="status" value="skipped" variant="secondary" size="sm" disabled={statusPending}>
                   Skip
                 </Button>
               </>
             ) : (
-              <Button type="submit" name="status" value="planned" variant="ghost" className={small} disabled={statusPending}>
+              <Button type="submit" name="status" value="planned" variant="ghost" size="sm" disabled={statusPending}>
                 Undo {visit.status === "done" ? "done" : "skip"}
               </Button>
             )}
           </form>
-          <Button type="button" variant="secondary" className={small} onClick={() => setMode(mode === "edit" ? "view" : "edit")}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setMode(mode === "edit" ? "view" : "edit")}>
             Edit
           </Button>
-          <Button type="button" variant="secondary" className={small} onClick={() => setMode(mode === "extra" ? "view" : "extra")}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setMode(mode === "extra" ? "view" : "extra")}>
             Add extra
           </Button>
           {visit.status === "planned" && !isFinal(visit.billed) && (
@@ -272,15 +271,20 @@ export function VisitItem({
               label="Remove"
               question={`Remove the visit on ${formatDate(visit.date)}?${extras.length > 0 ? " Its extras stay on the agreement." : ""}`}
               confirmLabel="Remove visit"
-              className={small}
+              size="sm"
             />
           )}
         </div>
       </div>
+      {visit.status === "planned" && future && (
+        <p className="mt-1 text-xs text-slate-600 md:hidden">
+          Done is off until this visit&apos;s date. If it was done early, edit its date first.
+        </p>
+      )}
       <ErrorText error={statusState.error} className="mt-1" />
 
       {mode === "edit" && (
-        <form action={editAction} className="mt-2 rounded-md border border-gray-200 bg-gray-50 p-3">
+        <form action={editAction} className="mt-2 rounded-lg bg-slate-100 p-3">
           <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
             <div>
               <Label htmlFor={`visit_${visit.id}_date`}>Date</Label>
@@ -300,10 +304,10 @@ export function VisitItem({
             </div>
           </div>
           <div className="mt-2 flex gap-2">
-            <Button type="submit" className={small} disabled={editPending}>
+            <Button type="submit" size="sm" disabled={editPending}>
               {editPending ? "Saving…" : "Save visit"}
             </Button>
-            <Button type="button" variant="ghost" className={small} onClick={() => setMode("view")}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setMode("view")}>
               Cancel
             </Button>
           </div>
@@ -363,8 +367,8 @@ export function AddVisitOrExtra({
       </div>
 
       {mode === "visit" && (
-        <form action={formAction} className="mt-2 rounded-md border border-gray-200 bg-gray-50 p-3">
-          <p className="mb-2 text-sm text-gray-600">
+        <form action={formAction} className="mt-2 rounded-lg bg-slate-100 p-3">
+          <p className="mb-2 text-sm text-slate-600">
             A one-off visit, e.g. when an on-call client asks.
             {flatMonthly && " It doesn't change the monthly price."}
           </p>
@@ -387,10 +391,10 @@ export function AddVisitOrExtra({
             </div>
           </div>
           <div className="mt-2 flex gap-2">
-            <Button type="submit" className={small} disabled={pending}>
+            <Button type="submit" size="sm" disabled={pending}>
               {pending ? "Adding…" : "Add visit"}
             </Button>
-            <Button type="button" variant="ghost" className={small} onClick={() => setMode("none")}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setMode("none")}>
               Cancel
             </Button>
           </div>

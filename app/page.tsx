@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/server";
-import { Card, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import type { ClientStatus } from "@/lib/clients/status";
 import { CLOSED_JOB_STATUSES } from "@/lib/jobs/status";
 import type { InvoiceStatus } from "@/lib/invoices/status";
@@ -27,21 +27,23 @@ export default async function DashboardPage() {
     ]);
 
   const stats = [
-    { label: "Active Projects", value: activeJobs ?? 0, href: "/projects" },
-    { label: "Active Clients", value: activeClients ?? 0, href: "/clients?status=active" },
-    { label: "Unpaid Invoices", value: unpaidInvoices ?? 0, href: "/invoices" },
+    { label: "Active projects", value: activeJobs ?? 0, href: "/projects" },
+    { label: "Active clients", value: activeClients ?? 0, href: "/clients?status=active" },
+    { label: "Unpaid invoices", value: unpaidInvoices ?? 0, href: "/invoices" },
   ];
 
   return (
     <div>
-      <h1 className="mb-6 text-xl font-semibold text-gray-900">Dashboard</h1>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <PageHeader title="Dashboard" />
+      <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
         {stats.map((stat) => (
-          <Link key={stat.label} href={stat.href}>
-            <Card className="transition-shadow hover:shadow-md">
-              <CardTitle>{stat.label}</CardTitle>
-              <p className="text-3xl font-semibold text-emerald-700">{stat.value}</p>
-            </Card>
+          <Link
+            key={stat.label}
+            href={stat.href}
+            className="block rounded-xl border border-line bg-white px-5 py-4 transition-colors hover:border-primary"
+          >
+            <span className="block font-semibold text-slate-600">{stat.label}</span>
+            <span className="block text-4xl font-bold text-primary">{stat.value}</span>
           </Link>
         ))}
       </div>

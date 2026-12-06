@@ -5,6 +5,7 @@ import { finaliseInvoice } from "@/app/invoices/actions";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/field";
 import { ErrorText } from "@/components/ui/error-text";
+import { CancelAdd, useCloseAddPanel } from "@/components/ui/add-panel";
 import { keepOnError, type Kept } from "@/lib/form-state";
 import { ESTIMATE_STATUSES } from "@/lib/invoices/status";
 import { addPayment, changeEstimateStatus, saveSentCopy, type DocumentFormState } from "./actions";
@@ -21,7 +22,7 @@ export function EstimateStatusControls({ estimateId, status }: { estimateId: str
   return (
     <div className="flex flex-col items-end gap-1">
       <form action={formAction} className="flex flex-wrap items-center justify-end gap-1">
-        <span className="mr-1 text-xs text-gray-500">Mark as</span>
+        <span className="mr-1 text-xs text-slate-600">Mark as</span>
         {ESTIMATE_STATUSES.filter((s) => s.value !== status).map((s) => (
           <Button
             key={s.value}
@@ -29,7 +30,7 @@ export function EstimateStatusControls({ estimateId, status }: { estimateId: str
             name="status"
             value={s.value}
             variant="ghost"
-            className="px-2 py-1 text-xs"
+            size="sm"
             disabled={pending}
           >
             {s.label}
@@ -50,7 +51,7 @@ export function FinaliseInvoiceButton({ invoiceId }: { invoiceId: string }) {
     <form action={formAction} className="flex flex-col items-end gap-1">
       {asking ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <p className="text-sm text-gray-700">Give it the next M number, dated today (a due date set by hand is kept)? It can&apos;t be deleted afterwards.</p>
+          <p className="text-sm text-slate-700">Give it the next M number, dated today (a due date set by hand is kept)? It can&apos;t be deleted afterwards.</p>
           <Button type="submit" disabled={pending}>
             {pending ? "Finalising…" : "Finalise invoice"}
           </Button>
@@ -84,7 +85,7 @@ export function SaveSentCopyButton({ documentId, isDraftEstimate }: { documentId
       >
         {pending ? "Saving PDF…" : "Save sent copy"}
       </Button>
-      {state.saved && !pending && <p className="text-xs text-emerald-700">Saved.</p>}
+      {state.saved && !pending && <p className="text-xs text-green-800">Saved.</p>}
       <ErrorText error={state.error} />
     </form>
   );
@@ -100,13 +101,18 @@ export function AddPaymentForm({
   today: string;
   isEstimate: boolean;
 }) {
+  const closePanel = useCloseAddPanel();
   const [state, formAction, pending] = useActionState(
-    (prev: KeptState, formData: FormData) => keepOnError(addPayment(documentId, prev, formData), formData),
+    async (prev: KeptState, formData: FormData) => {
+      const result = await keepOnError(addPayment(documentId, prev, formData), formData);
+      if (!result.error) closePanel();
+      return result;
+    },
     initial
   );
   const v = state.values;
   return (
-    <form action={formAction} className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <form action={formAction} className="flex flex-col gap-2">
       <div>
         <Label htmlFor="payment_date">Date</Label>
         <Input id="payment_date" name="payment_date" type="date" required defaultValue={v?.payment_date ?? today} />
@@ -123,10 +129,11 @@ export function AddPaymentForm({
         <Label htmlFor="payment_note">Note</Label>
         <Input id="payment_note" name="note" defaultValue={v?.note} />
       </div>
-      <div className="col-span-full flex items-center gap-3">
-        <Button type="submit" variant="secondary" disabled={pending}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={pending}>
           {pending ? "Adding…" : isEstimate ? "Record deposit" : "Record payment"}
         </Button>
+        <CancelAdd />
         <ErrorText error={state.error} />
       </div>
     </form>

@@ -1,3 +1,4 @@
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
@@ -24,10 +25,11 @@ export default async function EditContractPage({ params }: { params: Promise<{ i
 
   return (
     <div className="max-w-2xl">
-      <h1 className="mb-1 text-xl font-semibold text-gray-900">Edit contract V{contract.version}</h1>
-      <p className="mb-6 text-sm text-gray-500">
-        {a?.service_types?.name} agreement · {a?.clients?.name}
-      </p>
+      <PageHeader
+        back={<BackLink href={`/contracts/${id}`}>Contract V{contract.version}</BackLink>}
+        title={`Edit contract V${contract.version}`}
+        meta={`${a?.service_types?.name} agreement · ${a?.clients?.name}`}
+      />
       <Card>
         <ContractWordingEditForm contractId={id} wording={wording} cancelHref={`/contracts/${id}`} />
       </Card>

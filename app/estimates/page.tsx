@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/ui/page-header";
 import { supabase } from "@/lib/supabase/server";
+import { tapLinkClasses } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDate } from "@/lib/agreements/schedule";
@@ -21,13 +24,10 @@ export default async function EstimatesPage() {
 
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-gray-900">Estimates</h1>
-      </div>
-      <p className="mb-6 text-sm text-gray-500">New estimates are made from a project&apos;s page.</p>
+      <PageHeader title="Estimates" meta={"New estimates are made from a project's page."} />
 
       {estimates.length === 0 ? (
-        <p className="text-sm text-gray-500">No estimates yet.</p>
+        <p className="text-slate-600">No estimates yet.</p>
       ) : (
         <Table>
           <Thead>
@@ -52,7 +52,7 @@ export default async function EstimatesPage() {
               return (
                 <Tr key={e.id}>
                   <Td>
-                    <Link href={`/estimates/${e.id}`} className="font-medium text-emerald-700 hover:underline">
+                    <Link href={`/estimates/${e.id}`} className={cn(tapLinkClasses, "font-semibold text-primary hover:underline")}>
                       {invoiceNumberLabel(e.number)}
                     </Link>
                   </Td>
@@ -60,7 +60,7 @@ export default async function EstimatesPage() {
                   <Td>{e.clients?.name ?? "—"}</Td>
                   <Td>{formatDate(e.invoice_date)}</Td>
                   <Td>{e.due_date ? formatDate(e.due_date) : "—"}</Td>
-                  <Td>{formatMoney(totals.total)}</Td>
+                  <Td className="tabular-nums">{formatMoney(totals.total)}</Td>
                   <Td>
                     <StatusBadge status={e.status} />
                   </Td>

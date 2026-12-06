@@ -1,3 +1,4 @@
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
 import { deleteProperty, updateProperty } from "@/app/clients/actions";
@@ -16,7 +17,7 @@ export default async function EditPropertyPage({
   const { id, propertyId } = await params;
   const { data: property } = await supabase
     .from("properties")
-    .select("id, address, site_instructions")
+    .select("id, address, site_instructions, clients(name)")
     .eq("id", propertyId)
     .eq("client_id", id)
     .maybeSingle();
@@ -31,7 +32,7 @@ export default async function EditPropertyPage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-6 text-xl font-semibold text-gray-900">Edit Property</h1>
+      <PageHeader back={<BackLink href={`/clients/${id}`}>{property.clients?.name ?? "Client"}</BackLink>} title="Edit property" />
       <Card>
         <form action={updateProperty.bind(null, property.id)}>
           <FieldGroup>
@@ -39,7 +40,7 @@ export default async function EditPropertyPage({
             <Input id="address" name="address" required defaultValue={property.address} />
           </FieldGroup>
           <FieldGroup>
-            <Label htmlFor="site_instructions">Site Instructions</Label>
+            <Label htmlFor="site_instructions">Site instructions</Label>
             <Textarea
               id="site_instructions"
               name="site_instructions"
@@ -48,7 +49,7 @@ export default async function EditPropertyPage({
             />
           </FieldGroup>
           <div className="flex gap-2">
-            <Button type="submit">Save Changes</Button>
+            <Button type="submit">Save changes</Button>
             <LinkButton href={`/clients/${id}`} variant="ghost">
               Cancel
             </LinkButton>
@@ -56,10 +57,10 @@ export default async function EditPropertyPage({
         </form>
       </Card>
 
-      <Card className="mt-6">
-        <CardTitle>Delete Property</CardTitle>
+      <Card className="mt-4">
+        <CardTitle>Delete property</CardTitle>
         {usedBy ? (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-slate-600">
             {usedBy} {usage.jobs + usage.agreements === 1 ? "uses" : "use"} this property, so it
             can&apos;t be deleted. Move {usage.jobs + usage.agreements === 1 ? "it" : "them"} to
             another property first.

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle, CardHeader, CardRows } from "@/components/ui/card";
+import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { LinkButton } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { AgreementStatusBadge, StatusBadge } from "@/components/ui/status-badge";
 import { SentDocuments } from "@/components/sent-documents";
+import { AddressLink } from "@/components/contact-links";
 import { plural } from "@/lib/utils";
 import { createContract } from "@/app/contracts/actions";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
@@ -27,9 +29,9 @@ export const dynamic = "force-dynamic";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex justify-between gap-4 py-1">
-      <dt className="text-gray-500">{label}</dt>
-      <dd className="text-right text-gray-900">{children}</dd>
+    <div className="flex justify-between gap-4 py-1.5">
+      <dt className="text-slate-600">{label}</dt>
+      <dd className="text-right">{children}</dd>
     </div>
   );
 }
@@ -111,24 +113,23 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
 
   return (
     <div>
-      <Link href={`/clients/${a.client_id}`} className="text-sm text-gray-500 hover:underline">
-        ← {a.clients?.name}
-      </Link>
-      <div className="mb-6 mt-1 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900">{a.service_types?.name} agreement</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
-            <AgreementStatusBadge status={a.status} />
-            <span>{priceLabel}</span>
+      <PageHeader
+        back={<BackLink href={`/clients/${a.client_id}`}>{a.clients?.name}</BackLink>}
+        title={`${a.service_types?.name} agreement`}
+        badges={<AgreementStatusBadge status={a.status} />}
+        meta={
+          <>
+            <span className="font-semibold text-slate-900">{priceLabel}</span>
             <span>
-              · {formatDate(a.start_date)} – {formatDate(a.end_date)}
+              {formatDate(a.start_date)} – {formatDate(a.end_date)}
             </span>
-            {a.properties && <span>· {a.properties.address}</span>}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+            {a.properties && <AddressLink address={a.properties.address} />}
+          </>
+        }
+        actions={
+          <>
           <LinkButton href={`/agreements/${id}/edit`} variant="secondary">
-            Edit
+            Edit agreement
           </LinkButton>
           {renewals.length > 0 ? (
             <LinkButton
@@ -154,24 +155,25 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
               confirmLabel="End agreement"
             />
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {pastEnd && (
-        <p className="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+        <p className="mb-4 rounded-lg border border-amber-500 bg-amber-50 px-4 py-3 text-amber-900">
           This agreement&apos;s end date has passed. Renew it for the next season, or end it.
         </p>
       )}
       {a.status === "draft" && (
-        <p className="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+        <p className="mb-4 rounded-lg border border-amber-500 bg-amber-50 px-4 py-3 text-amber-900">
           Draft: not shown on the clients list yet. Edit it and choose Activate when it&apos;s agreed.
         </p>
       )}
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardTitle>Price</CardTitle>
-          <dl className="text-sm">
+          <dl>
             {a.billing_type === "flat_monthly" ? (
               <>
                 <Row label="Monthly price">{priceLabel}</Row>
@@ -199,18 +201,18 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
             )}
           </dl>
           {a.renewed_from_id && (
-            <p className="mt-3 text-sm text-gray-500">
+            <p className="mt-3 text-slate-600">
               Renewed from{" "}
-              <Link href={`/agreements/${a.renewed_from_id}`} className="text-emerald-700 hover:underline">
+              <Link href={`/agreements/${a.renewed_from_id}`} className="text-primary hover:underline">
                 the previous agreement
               </Link>
               .
             </p>
           )}
           {renewals.map((r) => (
-            <p key={r.id} className="mt-3 text-sm text-gray-500">
+            <p key={r.id} className="mt-3 text-slate-600">
               Renewed as{" "}
-              <Link href={`/agreements/${r.id}`} className="text-emerald-700 hover:underline">
+              <Link href={`/agreements/${r.id}`} className="text-primary hover:underline">
                 the agreement from {formatDate(r.start_date)}
               </Link>{" "}
               ({r.status}).
@@ -220,7 +222,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
 
         <Card>
           <CardTitle>What&apos;s included</CardTitle>
-          <dl className="text-sm">
+          <dl>
             <Row label="Tasks">{tasks.length > 0 ? tasks.map((t) => t.name).join(", ") : "—"}</Row>
             <Row label="Service areas">
               <span className="whitespace-pre-line">{a.service_areas ?? "—"}</span>
@@ -231,73 +233,10 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
           </dl>
         </Card>
 
-        <Card className="md:col-span-2">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <CardTitle className="mb-0">Contracts</CardTitle>
-            <form action={createContract.bind(null, id)}>
-              <SubmitButton variant="secondary" pendingLabel="Creating…">
-                New contract
-              </SubmitButton>
-            </form>
-          </div>
-          {contracts.data.length > 0 ? (
-            <ul className="mb-4 space-y-2">
-              {contracts.data.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 text-sm">
-                  <Link href={`/contracts/${c.id}`} className="font-medium text-emerald-700 hover:underline">
-                    Contract V{c.version}
-                  </Link>
-                  <StatusBadge status={c.status} />
-                  <span className="text-gray-500">
-                    made {formatDate(calendarDate(new Date(c.created_at), APP_TIME_ZONE))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mb-4 text-sm text-gray-500">
-              None yet. &quot;New contract&quot; makes one from this agreement, with the standard wording from
-              settings. Accepting it activates a draft agreement.
-            </p>
-          )}
-          {contractPdfs.data.length > 0 && (
-            <>
-              <h3 className="mb-2 text-sm font-medium text-gray-900">Saved PDFs (as sent)</h3>
-              <SentDocuments files={contractPdfs.data} />
-            </>
-          )}
-        </Card>
-
-        {parts.length > 0 && (
-          <Card className="md:col-span-2">
-            <CardTitle>Schedule</CardTitle>
-            <Table>
-              <Thead>
-                <Th>From</Th>
-                <Th>To</Th>
-                <Th>How often</Th>
-                <Th>Price per visit</Th>
-                <Th>Visits</Th>
-              </Thead>
-              <tbody>
-                {parts.map((p) => (
-                  <Tr key={p.id}>
-                    <Td>{formatDate(p.start_date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</Td>
-                    <Td>{formatDate(p.end_date)}</Td>
-                    <Td>{intervalLabel(p.interval_weeks)}</Td>
-                    <Td>{formatMoney(p.price_per_visit)}</Td>
-                    <Td>{visits.filter((v) => v.schedule_part_id === p.id).length}</Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </Table>
-          </Card>
-        )}
-
         {recording ? (
-          <Card className="md:col-span-2">
+          <Card className="order-first md:order-none md:col-span-2">
             <CardTitle>Visits and extras</CardTitle>
-            {months.length === 0 && <p className="text-sm text-gray-500">No visits yet.</p>}
+            {months.length === 0 && <p className="text-slate-600">No visits yet.</p>}
             <div className="space-y-5">
               {months.map((m) => {
                 const visitIds = new Set(m.visits.map((v) => v.id));
@@ -310,9 +249,9 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
                 ].filter(Boolean);
                 return (
                   <section key={m.month}>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 pb-1 text-sm">
-                      <h3 className="font-medium text-gray-900">{m.label}</h3>
-                      <span className="tabular-nums text-gray-500">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 pb-1">
+                      <h3 className="font-semibold">{m.label}</h3>
+                      <span className="tabular-nums text-slate-600">
                         {summary.join(" · ")}
                         {billing.months.has(m.month) && (
                           <>
@@ -370,6 +309,71 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
         )}
 
         <Card className="md:col-span-2">
+          <CardHeader
+            title="Contracts"
+            action={
+              <form action={createContract.bind(null, id)}>
+                <SubmitButton variant="secondary" pendingLabel="Creating…">
+                  New contract
+                </SubmitButton>
+              </form>
+            }
+          />
+          {contracts.data.length > 0 ? (
+            <CardRows className="mb-4">
+              {contracts.data.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                  <Link href={`/contracts/${c.id}`} className="font-semibold text-primary hover:underline">
+                    Contract V{c.version}
+                  </Link>
+                  <StatusBadge status={c.status} />
+                  <span className="text-slate-600">
+                    made {formatDate(calendarDate(new Date(c.created_at), APP_TIME_ZONE))}
+                  </span>
+                </li>
+              ))}
+            </CardRows>
+          ) : (
+            <p className="mb-4 text-slate-600">
+              None yet. &quot;New contract&quot; makes one from this agreement, with the standard wording from
+              settings. Accepting it activates a draft agreement.
+            </p>
+          )}
+          {contractPdfs.data.length > 0 && (
+            <>
+              <h3 className="mb-2 font-semibold">Saved PDFs (as sent)</h3>
+              <SentDocuments files={contractPdfs.data} />
+            </>
+          )}
+        </Card>
+
+        {parts.length > 0 && (
+          <Card className="md:col-span-2">
+            <CardTitle>Schedule</CardTitle>
+            <Table>
+              <Thead>
+                <Th>From</Th>
+                <Th>To</Th>
+                <Th>How often</Th>
+                <Th>Price per visit</Th>
+                <Th>Visits</Th>
+              </Thead>
+              <tbody>
+                {parts.map((p) => (
+                  <Tr key={p.id}>
+                    <Td>{formatDate(p.start_date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</Td>
+                    <Td>{formatDate(p.end_date)}</Td>
+                    <Td>{intervalLabel(p.interval_weeks)}</Td>
+                    <Td>{formatMoney(p.price_per_visit)}</Td>
+                    <Td>{visits.filter((v) => v.schedule_part_id === p.id).length}</Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          </Card>
+        )}
+
+        <Card className="md:col-span-2">
           <CardTitle>Delete agreement</CardTitle>
           {canDelete ? (
             <ConfirmButton
@@ -381,7 +385,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
               confirmLabel="Delete agreement"
             />
           ) : (
-            <p className="text-sm text-gray-600">
+            <p className="text-slate-600">
               {hasAcceptedContract
                 ? "This agreement has an accepted contract, so it can't be deleted."
                 : canDeleteAgreement(visits, extras.length)

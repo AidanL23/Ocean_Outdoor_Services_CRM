@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/ui/page-header";
 import { supabase } from "@/lib/supabase/server";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { LinkButton } from "@/components/ui/button";
 import { invoiceNumberLabel } from "@/lib/invoices/format";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle, tapLinkClasses } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { previousMonth } from "@/lib/invoices/maintenance";
 import { monthKey } from "@/lib/agreements/schedule";
 import { calendarDate } from "@/lib/contact/last-contact";
@@ -25,14 +27,11 @@ export default async function InvoicesPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-gray-900">Invoices</h1>
-        <LinkButton href="/invoices/new">New Invoice</LinkButton>
-      </div>
+      <PageHeader title="Invoices" actions={<LinkButton href="/invoices/new">New invoice</LinkButton>} />
 
-      <Card className="mb-6">
+      <Card className="mb-4">
         <CardTitle>Monthly maintenance invoices</CardTitle>
-        <p className="mb-3 text-sm text-gray-500">
+        <p className="mb-3 text-slate-600">
           Makes a draft for each client with something unbilled that month: monthly charges, per-visit visits marked
           done and extras. A draft gets its number when you finalise it.
         </p>
@@ -40,7 +39,7 @@ export default async function InvoicesPage() {
       </Card>
 
       {invoices.length === 0 ? (
-        <p className="text-sm text-gray-500">No invoices yet.</p>
+        <p className="text-slate-600">No invoices yet.</p>
       ) : (
         <Table>
           <Thead>
@@ -55,7 +54,7 @@ export default async function InvoicesPage() {
                 <Td>
                   <Link
                     href={`/invoices/${inv.id}`}
-                    className="font-medium text-emerald-700 hover:underline"
+                    className={cn(tapLinkClasses, "font-semibold text-primary hover:underline")}
                   >
                     {invoiceNumberLabel(inv.number)}
                   </Link>
