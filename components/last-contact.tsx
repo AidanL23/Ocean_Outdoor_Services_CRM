@@ -17,17 +17,24 @@ function describe({ lastContactAt, clientStatus, thresholds, now }: Props) {
   });
 }
 
-/** Table cell with a coloured tag, for scanning the clients list. */
-export function LastContactCell(props: Props) {
+/** The coloured tag on the clients list. */
+export function LastContactTag(props: Props) {
   const lc = describe(props);
   return (
+    <span
+      className={cn("inline-block whitespace-nowrap rounded-md px-2 py-0.5 font-semibold", lc.className)}
+      title={lc.title}
+    >
+      {lc.text}
+    </span>
+  );
+}
+
+/** Table cell with the tag, for scanning the clients list. */
+export function LastContactCell(props: Props) {
+  return (
     <Td>
-      <span
-        className={cn("inline-block whitespace-nowrap rounded-md px-2 py-0.5 font-semibold", lc.className)}
-        title={lc.title}
-      >
-        {lc.text}
-      </span>
+      <LastContactTag {...props} />
     </Td>
   );
 }

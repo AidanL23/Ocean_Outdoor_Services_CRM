@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { Card, CardTitle, CardRows, CardRow } from "@/components/ui/card";
+import { Card, CardTitle, CardRows, CardRow, tapLinkClasses } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { AddPanel } from "@/components/ui/add-panel";
 import { LinkButton } from "@/components/ui/button";
@@ -107,7 +108,7 @@ export default async function JobDetailPage({
               <CardRows>
                 {documents.map((d) => (
                   <CardRow key={d.id}>
-                    <Link href={documentPath(d.document_type, d.id)} className="text-primary hover:underline">
+                    <Link href={documentPath(d.document_type, d.id)} className={cn(tapLinkClasses, "text-primary hover:underline")}>
                       {documentLabel(d.document_type)} {invoiceNumberLabel(d.number)}
                     </Link>
                     <StatusBadge status={d.status} />

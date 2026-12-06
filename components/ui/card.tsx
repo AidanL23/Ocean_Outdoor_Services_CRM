@@ -54,6 +54,9 @@ export function CardRow({ className, ...props }: React.ComponentProps<"li">) {
   return <li className={cn("flex justify-between gap-3 py-2.5", className ?? "items-center")} {...props} />;
 }
 
+/** Add to a link in a list or header: 44px high on a phone, plain text on a laptop. */
+export const tapLinkClasses = "inline-block py-3 md:inline md:py-0";
+
 /** The text-style link for a card's action ("+ New agreement"). */
 export const cardActionClasses =
   "inline-flex min-h-11 items-center font-semibold text-primary hover:underline";

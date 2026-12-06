@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { Card, CardTitle, CardRows, CardRow } from "@/components/ui/card";
+import { Card, CardTitle, CardRows, CardRow, tapLinkClasses } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { LinkButton, buttonClasses } from "@/components/ui/button";
 import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { Toolbar, ToolbarSpacer } from "@/components/ui/toolbar";
@@ -136,7 +137,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
             <StatusBadge status={doc.status} />
             {/* The back link above names the project, or the client when there is none. */}
             {doc.jobs && doc.clients && (
-              <Link href={`/clients/${doc.clients.id}`} className="text-primary hover:underline">
+              <Link href={`/clients/${doc.clients.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>
                 {doc.clients.name}
               </Link>
             )}

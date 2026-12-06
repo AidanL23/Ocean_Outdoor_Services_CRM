@@ -80,7 +80,7 @@ export function DocumentDetailsForm({
         <Label htmlFor="summary">Summary (a blank line starts a new paragraph)</Label>
         <Textarea id="summary" name="summary" rows={4} defaultValue={text("summary")} />
       </FieldGroup>
-      <div className="grid grid-cols-3 gap-x-4">
+      <div className="grid gap-x-4 sm:grid-cols-3">
         <FieldGroup>
           <Label htmlFor="invoice_date">{estimate ? "Estimate date" : "Invoice date"}</Label>
           <Input

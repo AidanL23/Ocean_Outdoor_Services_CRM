@@ -3,7 +3,7 @@ import Link from "next/link";
 /** "← Project P1087 Patio": back to the page this one belongs to. */
 export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="inline-block py-1.5 text-[13px] text-primary hover:underline">
+    <Link href={href} className="inline-block py-3 text-[13px] text-primary hover:underline md:py-1.5">
       ← {children}
     </Link>
   );

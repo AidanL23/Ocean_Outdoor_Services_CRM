@@ -18,11 +18,11 @@ Work follows a phased change brief (kept outside this repo). Phases 1–7 are do
 | 6b | Maintenance contracts as PDFs, one pattern for documents | Done |
 | 7 | Auto-drafted monthly maintenance invoices | Done |
 | 8 | UI revamp | In progress |
-| 9 | Running on the owner's computer | Planned |
+| 9 | Online hosting on Netlify, with login and backups | Planned |
 | 10 | Emailing documents | Planned |
-| Later | Cloud hosting and login | Possible |
+| Later | Moving to AWS or GCP | Possible |
 
-There is **no login yet**, so only run the app where you trust everyone who can reach it.
+There is **no login yet** (it comes with Phase 9), so only run the app where you trust everyone who can reach it.
 
 ## What it does (as of Phase 7)
 
@@ -81,8 +81,8 @@ There is **no login yet**, so only run the app where you trust everyone who can 
 **Estimate and invoice documents**: each page links back to its project (or client), has one toolbar of buttons (Mark as paid, Create invoice or Finalise first, then Edit, Download PDF and Save sent copy, with the status buttons on the right), then payments and totals, saved PDFs and a preview of the document, styled after Robbie's V4 documents (blue band, logo and company details from settings). **Download PDF** saves it under his file naming (`P1061 Estimate - Fire Pit Area Installation 1 Cowrie Lane 9-15-2026.pdf`). **Save sent copy** stores the PDF as it is now in a private Supabase Storage bucket; saved copies open from the document, client and project pages (a draft estimate becomes Sent). PDFs are made on the server with a Chromium-based browser (Microsoft Edge or Chrome on Windows; set `CHROME_PATH` to use another).
 
 **Settings** (`/settings`)
-- **Company:** name, address, phone, email, sender email and payment instructions. The name shows in the side menu and the browser tab title.
-- **Logo:** PNG, JPEG or WebP up to 2 MB, stored in a private Supabase Storage bucket and shown at the top of the side menu.
+- **Company:** name, address, phone, email, sender email and payment instructions. The name shows in the menu (down the side on a laptop, behind a Menu button on a phone) and the browser tab title.
+- **Logo:** PNG, JPEG or WebP up to 2 MB, stored in a private Supabase Storage bucket and shown in that menu.
 - **Documents and numbering:** default tax rate, estimate valid days, invoice due days, and the next P and M numbers (which can't go back to a number already used).
 - **Standard wording** for estimates and the invoice message, and **contract wording**, copied to each new document.
 - Last Contact colour thresholds, and the lists of service types, service tasks and extras.

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { Card, CardTitle, CardHeader, CardRows, CardRow, cardActionClasses } from "@/components/ui/card";
+import { Card, CardTitle, CardHeader, CardRows, CardRow, cardActionClasses, tapLinkClasses } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { AddPanel, CancelAdd } from "@/components/ui/add-panel";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -17,7 +18,7 @@ import { formatDate } from "@/lib/agreements/schedule";
 import { invoiceNumberLabel } from "@/lib/invoices/format";
 import { projectNumberLabel } from "@/lib/jobs/number";
 import { SentDocuments } from "@/components/sent-documents";
-import { PhoneLink, EmailLink } from "@/components/contact-links";
+import { PhoneLink, EmailLink, AddressLink } from "@/components/contact-links";
 
 export const dynamic = "force-dynamic";
 
@@ -130,10 +131,11 @@ export default async function ClientDetailPage({
         }
       />
 
-      {/* Two columns on a laptop: the client's work on the left, properties and notes on the right. */}
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="flex min-w-0 flex-[999_1_460px] flex-col gap-4">
-          <Card>
+      {/* Two columns on a laptop: the client's work on the left, properties and notes on the right.
+          On a phone the columns dissolve into one list: agreements, properties, then the rest. */}
+      <div className="flex flex-wrap items-start gap-4 max-md:flex-col max-md:items-stretch">
+        <div className="flex min-w-0 flex-[999_1_460px] flex-col gap-4 max-md:contents">
+          <Card className="max-md:order-[-2]">
             <CardHeader
               title="Service agreements"
               action={
@@ -147,7 +149,11 @@ export default async function ClientDetailPage({
                 {agreements.map((a) => (
                   <CardRow key={a.id}>
                     <div className="min-w-0">
-                      <Link href={`/agreements/${a.id}`} className="font-semibold text-primary hover:underline">
+                      {/* 44px high on a phone: it leads to the areas and tasks. */}
+                      <Link
+                        href={`/agreements/${a.id}`}
+                        className="inline-block py-3 font-semibold text-primary hover:underline md:inline md:py-0"
+                      >
                         {a.service_types?.name ?? "Agreement"}
                       </Link>
                       <div className="text-slate-600">
@@ -184,7 +190,7 @@ export default async function ClientDetailPage({
               <CardRows>
                 {jobs.map((job) => (
                   <CardRow key={job.id}>
-                    <Link href={`/projects/${job.id}`} className="text-primary hover:underline">
+                    <Link href={`/projects/${job.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>
                       {projectNumberLabel(job.project_number)} · {job.title}
                     </Link>
                     <StatusBadge status={job.status} />
@@ -203,7 +209,7 @@ export default async function ClientDetailPage({
                 {estimates.map((est) => (
                   <CardRow key={est.id}>
                     <span>
-                      <Link href={`/estimates/${est.id}`} className="text-primary hover:underline">
+                      <Link href={`/estimates/${est.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>
                         {invoiceNumberLabel(est.number)}
                       </Link>
                       {est.title && <> {est.title}</>}
@@ -223,7 +229,7 @@ export default async function ClientDetailPage({
               <CardRows>
                 {realInvoices.map((inv) => (
                   <CardRow key={inv.id}>
-                    <Link href={`/invoices/${inv.id}`} className="text-primary hover:underline">
+                    <Link href={`/invoices/${inv.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>
                       {invoiceNumberLabel(inv.number)}
                     </Link>
                     <StatusBadge status={inv.status} />
@@ -241,8 +247,8 @@ export default async function ClientDetailPage({
           </Card>
         </div>
 
-        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
-          <Card>
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 max-md:contents">
+          <Card className="max-md:order-[-1]">
             <AddPanel
               title="Properties"
               addLabel="Add property"
@@ -268,12 +274,14 @@ export default async function ClientDetailPage({
                   {properties.map((p) => (
                     <CardRow key={p.id} className="items-start">
                       <div className="min-w-0">
-                        <div className="font-semibold">{p.address}</div>
+                        <div className="font-semibold">
+                          <AddressLink address={p.address} />
+                        </div>
                         {p.site_instructions && <div className="text-slate-600">{p.site_instructions}</div>}
                       </div>
                       <Link
                         href={`/clients/${client.id}/properties/${p.id}/edit`}
-                        className="text-primary hover:underline"
+                        className="inline-flex min-h-11 min-w-11 shrink-0 justify-end py-3 text-primary hover:underline md:min-h-0 md:min-w-0 md:py-0"
                         aria-label={`Edit ${p.address}`}
                       >
                         Edit

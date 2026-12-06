@@ -9,7 +9,7 @@ export function PlaceholderHelp({
 }) {
   return (
     <details className="mb-4 text-xs text-slate-600">
-      <summary className="cursor-pointer">Placeholders filled in from each document&apos;s numbers</summary>
+      <summary className="cursor-pointer py-3.5 md:py-0">Placeholders filled in from each document&apos;s numbers</summary>
       <ul className="mt-1 space-y-0.5">
         {placeholders.map((p) => (
           <li key={p.key}>

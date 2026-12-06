@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { supabase } from "@/lib/supabase/server";
+import { tapLinkClasses } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDate } from "@/lib/agreements/schedule";
@@ -50,7 +52,7 @@ export default async function EstimatesPage() {
               return (
                 <Tr key={e.id}>
                   <Td>
-                    <Link href={`/estimates/${e.id}`} className="font-semibold text-primary hover:underline">
+                    <Link href={`/estimates/${e.id}`} className={cn(tapLinkClasses, "font-semibold text-primary hover:underline")}>
                       {invoiceNumberLabel(e.number)}
                     </Link>
                   </Td>

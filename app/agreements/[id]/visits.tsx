@@ -229,7 +229,8 @@ export function VisitItem({
         {showPrice && <span className="text-sm tabular-nums text-slate-600">{formatMoney(visit.price)}</span>}
         {visit.notes && <span className="text-sm text-slate-600 whitespace-pre-line">{visit.notes}</span>}
         {visit.billed && <BilledTag billed={visit.billed} />}
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+        {/* On a phone the buttons take their own row, Done and Skip first. */}
+        <div className="flex w-full flex-wrap items-center gap-1.5 md:ml-auto md:w-auto">
           <form action={statusAction} className="flex gap-1.5">
             {visit.status === "planned" ? (
               <>
@@ -275,6 +276,11 @@ export function VisitItem({
           )}
         </div>
       </div>
+      {visit.status === "planned" && future && (
+        <p className="mt-1 text-xs text-slate-600 md:hidden">
+          Done is off until this visit&apos;s date. If it was done early, edit its date first.
+        </p>
+      )}
       <ErrorText error={statusState.error} className="mt-1" />
 
       {mode === "edit" && (

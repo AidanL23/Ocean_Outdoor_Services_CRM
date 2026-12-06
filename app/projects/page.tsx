@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { supabase } from "@/lib/supabase/server";
+import { tapLinkClasses } from "@/components/ui/card";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { LinkButton } from "@/components/ui/button";
 import { ARCHIVED_JOB_STATUS } from "@/lib/jobs/status";
-import { plural } from "@/lib/utils";
+import { plural, cn } from "@/lib/utils";
 import { projectNumberLabel } from "@/lib/jobs/number";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export default async function JobsPage({
                 <Td>
                   <Link
                     href={`/projects/${job.id}`}
-                    className="font-semibold text-primary hover:underline"
+                    className={cn(tapLinkClasses, "font-semibold text-primary hover:underline")}
                   >
                     {job.title}
                   </Link>

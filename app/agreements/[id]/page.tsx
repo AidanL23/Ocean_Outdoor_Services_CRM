@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { AgreementStatusBadge, StatusBadge } from "@/components/ui/status-badge";
 import { SentDocuments } from "@/components/sent-documents";
+import { AddressLink } from "@/components/contact-links";
 import { plural } from "@/lib/utils";
 import { createContract } from "@/app/contracts/actions";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
@@ -122,7 +123,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
             <span>
               {formatDate(a.start_date)} – {formatDate(a.end_date)}
             </span>
-            {a.properties && <span>{a.properties.address}</span>}
+            {a.properties && <AddressLink address={a.properties.address} />}
           </>
         }
         actions={
@@ -298,7 +299,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
         )}
 
         {recording ? (
-          <Card className="md:col-span-2">
+          <Card className="order-first md:order-none md:col-span-2">
             <CardTitle>Visits and extras</CardTitle>
             {months.length === 0 && <p className="text-slate-600">No visits yet.</p>}
             <div className="space-y-5">

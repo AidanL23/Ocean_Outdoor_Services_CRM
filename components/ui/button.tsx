@@ -10,10 +10,11 @@ const variantClasses = {
   quiet: "text-slate-600 hover:bg-slate-100 hover:text-red-800",
 };
 
-// md for actions (44px high); sm for buttons inside a row (Edit, Remove), 32px high.
+// md for actions (44px high); sm for buttons inside a row (Edit, Remove): 32px high on a
+// laptop, 44px on a phone.
 const sizeClasses = {
   md: "min-h-11 px-4 py-2 text-sm",
-  sm: "min-h-8 px-2.5 py-1 text-xs",
+  sm: "min-h-11 px-3 py-1 text-xs md:min-h-8 md:px-2.5",
 };
 
 const baseClasses =

@@ -4,7 +4,7 @@ import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { ClientStatusBadge } from "@/components/ui/status-badge";
 import { LinkButton } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { LastContactCell } from "@/components/last-contact";
+import { LastContactCell, LastContactTag } from "@/components/last-contact";
 import { PhoneLink, EmailLink } from "@/components/contact-links";
 import { CLIENT_STATUSES, isClientStatus } from "@/lib/clients/status";
 import {
@@ -201,6 +201,58 @@ export default async function ClientsPage({
               : "No clients yet."}
         </p>
       ) : (
+        <>
+        {/* Phones get cards, with the table's two sorts above them. */}
+        <nav aria-label="Sort" className="mb-2 flex items-center gap-4 md:hidden">
+          <span className="text-slate-600">Sort:</span>
+          <Link
+            href={clientsHref(activeFilter, "name", typeId)}
+            aria-current={sort === "name" ? "true" : undefined}
+            className={cn("inline-flex min-h-11 items-center text-primary", sort === "name" && "font-semibold")}
+          >
+            Name{sort === "name" ? " ↓" : ""}
+          </Link>
+          <Link
+            href={clientsHref(activeFilter, nextContactSort, typeId)}
+            aria-current={sort !== "name" ? "true" : undefined}
+            className={cn("inline-flex min-h-11 items-center text-primary", sort !== "name" && "font-semibold")}
+          >
+            Last contact{contactSortArrow}
+          </Link>
+        </nav>
+        <ul className="space-y-2.5 md:hidden">
+          {clients.map((client) => (
+            <li key={client.id} className="rounded-xl border border-line bg-white px-3.5 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <Link
+                  href={`/clients/${client.id}`}
+                  className="inline-flex min-h-11 min-w-0 items-center text-[15px] font-bold text-primary"
+                >
+                  {client.name}
+                </Link>
+                <ClientStatusBadge status={client.status} />
+              </div>
+              {agreementsByClient.has(client.id) && (
+                <div>{agreementsSummary(agreementsByClient.get(client.id)!)}</div>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <span>{client.phone ? <PhoneLink phone={client.phone} /> : "No phone"}</span>
+                <LastContactTag
+                  lastContactAt={client.lastContactAt}
+                  clientStatus={client.status}
+                  thresholds={thresholds}
+                  now={now}
+                />
+              </div>
+              {client.email && (
+                <div className="[overflow-wrap:anywhere]">
+                  <EmailLink email={client.email} />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="hidden md:block">
         <Table>
           <Thead>
             <Th aria-sort={sort === "name" ? "ascending" : undefined}>
@@ -261,6 +313,8 @@ export default async function ClientsPage({
             ))}
           </tbody>
         </Table>
+        </div>
+        </>
       )}
     </div>
   );

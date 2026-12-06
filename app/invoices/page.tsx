@@ -5,7 +5,8 @@ import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { LinkButton } from "@/components/ui/button";
 import { invoiceNumberLabel } from "@/lib/invoices/format";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle, tapLinkClasses } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { previousMonth } from "@/lib/invoices/maintenance";
 import { monthKey } from "@/lib/agreements/schedule";
 import { calendarDate } from "@/lib/contact/last-contact";
@@ -53,7 +54,7 @@ export default async function InvoicesPage() {
                 <Td>
                   <Link
                     href={`/invoices/${inv.id}`}
-                    className="font-semibold text-primary hover:underline"
+                    className={cn(tapLinkClasses, "font-semibold text-primary hover:underline")}
                   >
                     {invoiceNumberLabel(inv.number)}
                   </Link>

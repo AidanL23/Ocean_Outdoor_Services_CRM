@@ -26,7 +26,7 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 - Migrations must be safe to re-run and should fail loudly (and roll back) on unexpected data rather than silently changing it.
 - Prefer views for derived values (e.g. Last Contact) over stored columns that need syncing. Create views `with (security_invoker = true)`.
 - After a schema change, update `lib/supabase/types.ts` to match.
-- Robbie has no CRM database: his records are in a Google Sheet. At handover (Phase 9, when it starts running on his computer) the user creates the production Supabase project, builds the schema with every migration, and the sheet is imported into it.
+- Robbie has no CRM database: his records are in a Google Sheet. At handover (Phase 9, when it goes online on Netlify, with login) the user creates the production Supabase project, builds the schema with every migration, and the sheet is imported into it.
 
 ## Code conventions
 

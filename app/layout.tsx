@@ -28,10 +28,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${inter.variable} h-full antialiased`}>
-      {/* Side menu on laptop screens; on a narrow window it sits above the page. */}
+      {/* Side menu on laptop screens; on a phone, a top bar with a Menu button. */}
       <body className="flex min-h-full flex-col font-sans text-sm leading-normal md:flex-row">
         <Nav />
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-8">
+        <main className="min-w-0 flex-1 p-4 md:px-8 md:py-6">
           <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>
       </body>

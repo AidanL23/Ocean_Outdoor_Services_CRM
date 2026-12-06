@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mailtoHref, telHref } from "./links";
+import { mailtoHref, mapHref, telHref } from "./links";
 
 describe("telHref", () => {
   it("links a plain number with only its digits", () => {
@@ -32,7 +32,22 @@ describe("mailtoHref", () => {
     expect(mailtoHref("a@x.com / b@y.com")).toBeNull();
     expect(mailtoHref("a@x.com, b@y.com")).toBeNull();
     expect(mailtoHref("bob@x.com?subject=hi")).toBeNull();
+    expect(mailtoHref("bob@x.com%0ABcc:eve@y.com")).toBeNull();
+    expect(mailtoHref("bob@x.com&cc=eve@y.com")).toBeNull();
+    expect(mailtoHref("bob@x.com#top")).toBeNull();
     expect(mailtoHref("ask his wife")).toBeNull();
     expect(mailtoHref("bob@localhost")).toBeNull();
+  });
+});
+
+describe("mapHref", () => {
+  it("searches the map for the whole address", () => {
+    expect(mapHref(" 48 Maple Hollow Rd #2, Fairview ")).toBe(
+      "https://www.google.com/maps/search/?api=1&query=48%20Maple%20Hollow%20Rd%20%232%2C%20Fairview"
+    );
+  });
+
+  it("doesn't link a blank address", () => {
+    expect(mapHref("  ")).toBeNull();
   });
 });
