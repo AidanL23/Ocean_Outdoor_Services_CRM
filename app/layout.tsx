@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { Nav } from "@/components/nav";
+import { accentShades } from "@/lib/company/accent";
 import { getBranding } from "@/lib/settings";
 import "./globals.css";
 
@@ -10,7 +11,7 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-// Every page shows the company name and logo from settings, read on each request.
+// Every page shows the company name, logo and colour from settings, read on each request.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,13 +22,20 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const { accent } = await getBranding();
+  const { hover, link } = accentShades(accent);
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${inter.variable} h-full antialiased`}
+      // The company colour, used by the classes in globals.css.
+      style={{ "--accent": accent, "--accent-hover": hover, "--accent-link": link } as React.CSSProperties}
+    >
       {/* Side menu on laptop screens; on a phone, a top bar with a Menu button. */}
       <body className="flex min-h-full flex-col font-sans text-sm leading-normal md:flex-row">
         <Nav />

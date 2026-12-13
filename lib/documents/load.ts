@@ -110,6 +110,7 @@ export async function loadDocument(id: string): Promise<LoadedDocument | null> {
       phone: settings.company_phone,
       email: settings.company_email,
       logo: await logoDataUri(settings.logo_path),
+      accent: settings.accent_color,
     },
   });
 

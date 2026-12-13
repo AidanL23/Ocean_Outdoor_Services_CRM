@@ -46,6 +46,8 @@ export type Company = {
   email: string;
   /** The logo as a data: URI, or null. */
   logo: string | null;
+  /** The company colour from settings, e.g. "#1d4ed8". */
+  accent: string;
 };
 
 /** A row of a totals table: label, amount, and whether it is a bold total. */

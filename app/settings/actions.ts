@@ -17,6 +17,7 @@ import {
   parseCompanyProfileForm,
   parseDocumentSettingsForm,
 } from "@/lib/company/profile";
+import { accentError, normaliseAccent } from "@/lib/company/accent";
 import { parseWordingSettingsForm } from "@/lib/documents/input";
 import { parseContractWordingForm } from "@/lib/contracts/input";
 import { CONTRACT_WORDING_FIELDS, settingsColumn } from "@/lib/contracts/wording";
@@ -214,6 +215,26 @@ export async function saveContractWording(
   if (error) return { error: error.message, saved: false };
 
   revalidatePath("/settings");
+  return { error: null, saved: true };
+}
+
+/** The company colour (migration 012), used through the app and on new PDFs. */
+export async function saveAccentColour(
+  _prev: SettingsFormState,
+  formData: FormData
+): Promise<SettingsFormState> {
+  const accent = normaliseAccent(String(formData.get("accent_color") ?? ""));
+  const invalid = accentError(accent);
+  if (invalid) return { error: invalid, saved: false };
+
+  const { error } = await supabase
+    .from("app_settings")
+    .update({ accent_color: accent, updated_at: new Date().toISOString() })
+    .eq("id", true);
+  if (error) return { error: error.message, saved: false };
+
+  // Every page is drawn in this colour.
+  revalidatePath("/", "layout");
   return { error: null, saved: true };
 }
 

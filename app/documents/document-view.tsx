@@ -200,7 +200,7 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
         </p>
       )}
 
-      <div className="mb-4 grid items-start gap-4 md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
+      <div className="mb-4 grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
         {!draftInvoice && (
         <Card>
           <AddPanel

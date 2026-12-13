@@ -8,6 +8,7 @@ export const COMPANY: Company = {
   phone: "(910) 442-8514",
   email: "oceanoutdoorservices@gmail.com",
   logo: null,
+  accent: "#4567e4",
 };
 
 export const ADDRESS = "1 Cowrie Lane, Wrightsville Beach, NC 28480";

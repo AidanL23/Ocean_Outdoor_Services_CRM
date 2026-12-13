@@ -49,6 +49,12 @@ describe("renderDocumentHtml", () => {
     );
   });
 
+  it("uses the company colour for the band and table headings", () => {
+    const html = render({}, { ...COMPANY, accent: "#047857" });
+    expect(html).toContain(".band { background: #047857;");
+    expect(html).toContain("th { background: #047857;");
+  });
+
   it("splits the summary into paragraphs", () => {
     expect(render()).toContain("final site restoration.</p>\n<p>Additional clean-up");
   });

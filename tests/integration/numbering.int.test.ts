@@ -1,7 +1,7 @@
-// Phase 5: company settings and P/M numbering (docs/test-plan.md section 6). Needs migrations 006, 007 and 010.
+// Phase 5: company settings and P/M numbering (docs/test-plan.md section 6). Needs migrations 006, 007, 010 and 012.
 import { describe, expect, it } from "vitest";
 import { changeInvoiceStatus, createInvoice, finaliseInvoice } from "@/app/invoices/actions";
-import { removeLogo, saveCompanyProfile, saveDocumentSettings, uploadLogo } from "@/app/settings/actions";
+import { removeLogo, saveAccentColour, saveCompanyProfile, saveDocumentSettings, uploadLogo } from "@/app/settings/actions";
 import { getBranding, getCompanySettings } from "@/lib/settings";
 import { supabase } from "@/lib/supabase/server";
 import { expectRedirect, setupTestData } from "./helpers";
@@ -185,6 +185,24 @@ describe("settings", () => {
         .from("app_settings")
         .update({ company_name, company_address, company_phone, company_email, sender_email, payment_instructions })
         .eq("id", true);
+    }
+  });
+
+  it("saves the company colour, and refuses one that's too pale or not a colour", async () => {
+    const before = (await getBranding()).accent;
+    try {
+      expect(await saveAccentColour(noPrev, form({ accent_color: " #4567E4 " }))).toEqual({ error: null, saved: true });
+      expect((await getBranding()).accent).toBe("#4567e4");
+      expect((await getCompanySettings()).accent_color).toBe("#4567e4");
+
+      expect((await saveAccentColour(noPrev, form({ accent_color: "#38bdf8" }))).error).toMatch(/Too pale/);
+      expect((await saveAccentColour(noPrev, form({ accent_color: "blue" }))).error).toMatch(/Enter a colour/);
+      // The database refuses anything that isn't a hex colour too (migration 012).
+      const { error } = await supabase.from("app_settings").update({ accent_color: "red;}" }).eq("id", true);
+      expect(error?.message).toContain("app_settings_accent_color_check");
+      expect((await getBranding()).accent).toBe("#4567e4");
+    } finally {
+      await supabase.from("app_settings").update({ accent_color: before }).eq("id", true);
     }
   });
 

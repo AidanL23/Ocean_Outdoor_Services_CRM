@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { supabase } from "@/lib/supabase/server";
 import { DEFAULT_CONTACT_THRESHOLDS, type ContactThresholds } from "@/lib/contact/last-contact";
+import { DEFAULT_ACCENT } from "@/lib/company/accent";
 import type { CompanyProfile, DocumentSettings } from "@/lib/company/profile";
 import type { WordingSettings } from "@/lib/documents/input";
 import { CONTRACT_WORDING_FIELDS, settingsColumn, type ContractWording } from "@/lib/contracts/wording";
@@ -61,14 +62,16 @@ export type CompanySettings = CompanyProfile &
   WordingSettings & {
     /** Path of the logo in the "branding" Storage bucket; null if none. */
     logo_path: string | null;
+    /** The company colour, e.g. "#1d4ed8". */
+    accent_color: string;
   };
 
-/** The company profile, document defaults, next numbers (migration 006) and standard wording (008). */
+/** The company profile, document defaults, next numbers (migration 006), standard wording (008) and colour (012). */
 export async function getCompanySettings(): Promise<CompanySettings> {
   const { data, error } = await supabase
     .from("app_settings")
     .select(
-      "company_name, company_address, company_phone, company_email, sender_email, payment_instructions, logo_path, default_tax_rate, estimate_valid_days, invoice_due_days, next_project_number, next_maintenance_number, estimate_allowance_text, estimate_payment_terms_text, estimate_approval_text, invoice_message"
+      "company_name, company_address, company_phone, company_email, sender_email, payment_instructions, logo_path, accent_color, default_tax_rate, estimate_valid_days, invoice_due_days, next_project_number, next_maintenance_number, estimate_allowance_text, estimate_payment_terms_text, estimate_approval_text, invoice_message"
     )
     .eq("id", true)
     .single();
@@ -89,13 +92,17 @@ export async function getContractWording(): Promise<ContractWording> {
   return Object.fromEntries(CONTRACT_WORDING_FIELDS.map(({ name }) => [name, data[settingsColumn(name)]])) as ContractWording;
 }
 
-/** What the header and page titles show: the company name and logo. Read once per request. */
-export const getBranding = cache(async (): Promise<{ name: string; logoPath: string | null }> => {
+/** What every page shows: the company name, logo and colour. Read once per request. */
+export const getBranding = cache(async (): Promise<{ name: string; logoPath: string | null; accent: string }> => {
   const { data, error } = await supabase
     .from("app_settings")
-    .select("company_name, logo_path")
+    .select("company_name, logo_path, accent_color")
     .eq("id", true)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return { name: data?.company_name ?? "", logoPath: data?.logo_path ?? null };
+  return {
+    name: data?.company_name ?? "",
+    logoPath: data?.logo_path ?? null,
+    accent: data?.accent_color ?? DEFAULT_ACCENT,
+  };
 });
