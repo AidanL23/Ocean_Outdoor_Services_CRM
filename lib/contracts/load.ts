@@ -60,6 +60,7 @@ export async function loadContract(id: string): Promise<LoadedContract | null> {
       phone: settings.company_phone,
       email: settings.company_email,
       logo: await logoDataUri(settings.logo_path),
+      accent: settings.accent_color,
     },
   });
 

@@ -39,6 +39,13 @@ describe("renderContractHtml", () => {
     expect(html).toContain("&lt;b&gt;Amy");
   });
 
+  it("uses the company colour for headings, the pricing table and the page number", () => {
+    const green = model({ company: { ...COMPANY, accent: "#047857" } });
+    expect(renderContractHtml(green)).toContain("h1 { color: #047857;");
+    expect(renderContractHtml(green)).toContain(".pricing tr.total td { background: #047857;");
+    expect(renderContractFooter(green)).toContain("color:#047857");
+  });
+
   it("leaves out the pet waste policy when blank, and the calendar when there are no visits", () => {
     const html = renderContractHtml(model({ visits: [], wording: { ...WORDING_702, pet_waste_text: "" } }));
     expect(html).not.toContain("Pet Waste Fee Policy");

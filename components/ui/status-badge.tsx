@@ -3,7 +3,7 @@ import { TONE } from "@/lib/badge-tones";
 import { CLIENT_STATUSES } from "@/lib/clients/status";
 import { AGREEMENT_STATUSES, VISIT_STATUSES } from "@/lib/agreements/constants";
 
-const badgeClasses = "inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold";
+export const badgeClasses = "inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold";
 
 const { green: GREEN, amber: AMBER, blue: BLUE, red: RED, grey: GREY } = TONE;
 const fallbackColor = GREY;
@@ -17,6 +17,8 @@ const colorMap: Record<string, string> = {
   invoiced: GREY,
   archived: GREY,
   unpaid: AMBER,
+  // Not a saved status: an unpaid invoice past its due date (the dashboard).
+  overdue: RED,
   paid: GREEN,
   void: `${GREY} line-through`,
   uncollectible: RED,

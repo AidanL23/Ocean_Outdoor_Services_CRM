@@ -1,19 +1,19 @@
 // A maintenance contract as a self-contained HTML page, styled after Robbie's 702 Orange St
 // contract: the proposal and pricing, then additional services, policy and signature, then
-// the schedule calendar, each on its own page. The footer (page number and terms) is printed
+// the schedule calendar, each on its own page, in the company colour from settings. The footer (page number and terms) is printed
 // on every page by headless Chromium (renderContractFooter, pdf.ts); the preview shows it once
 // at the end. Pure, unit tested in render.test.ts.
 
+import { accentShades } from "@/lib/company/accent";
 import { escapeHtml } from "@/lib/documents/render";
 import type { CalendarYear } from "./calendar";
 import type { ContractModel } from "./model";
 import type { TextBlock } from "./wording";
 
-const NAVY = "#1f4e79";
-const BLUE = "#5b9bd5";
+/** Visit days on the calendar. */
 const GREEN = "#3aa655";
 
-const STYLE = `
+const style = (accent: string) => `
 @page { size: letter; margin: 0.6in 0.75in 1.05in 1in; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -25,21 +25,21 @@ body { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; font-size: 
 .top { box-sizing: border-box; min-height: 2.1in; padding-right: 2.4in; }
 /* Page 1: the title sits level with the middle of the logo. */
 .top.title { padding-top: 0.8in; }
-h1 { color: ${NAVY}; font-size: 20pt; text-transform: uppercase; line-height: 1.15; margin: 0;
-  border-left: 7px double ${NAVY}; padding-left: 0.12in; }
-h2 { color: ${NAVY}; font-size: 14pt; text-transform: uppercase; margin: 0.25in 0 0.12in; }
-h3 { color: ${BLUE}; font-size: 13pt; margin: 0.22in 0 0.08in; }
+h1 { color: ${accent}; font-size: 20pt; text-transform: uppercase; line-height: 1.15; margin: 0;
+  border-left: 7px double ${accent}; padding-left: 0.12in; }
+h2 { color: ${accent}; font-size: 14pt; text-transform: uppercase; margin: 0.25in 0 0.12in; }
+h3 { color: ${accent}; font-size: 13pt; margin: 0.22in 0 0.08in; }
 h4 { color: #000; font-size: 11pt; margin: 0.3in 0 0.1in; }
 p { margin: 0 0 0.08in; white-space: pre-line; }
 ul { margin: 0 0 0.08in; padding-left: 0.3in; }
 li { margin: 0 0 0.02in; }
 .pricing { width: 100%; border-collapse: collapse; margin-top: 0.05in; page-break-inside: avoid; }
-.pricing th { background: #deeaf6; text-align: left; font-weight: bold; padding: 6px 10px; border: 1px solid ${BLUE}; }
-.pricing td { padding: 6px 10px; border: 1px solid ${BLUE}; vertical-align: middle; }
+.pricing th { background: ${accentShades(accent).tint}; text-align: left; font-weight: bold; padding: 6px 10px; border: 1px solid ${accent}; }
+.pricing td { padding: 6px 10px; border: 1px solid ${accent}; vertical-align: middle; }
 .pricing td.cost div { margin: 3px 0; }
 .pricing td.cost .sub { padding-left: 0.08in; }
 .pricing td.price, .pricing th.price { width: 2.2in; text-align: center; }
-.pricing tr.total td { background: ${BLUE}; color: #fff; font-weight: bold; border-color: ${BLUE}; vertical-align: top; }
+.pricing tr.total td { background: ${accent}; color: #fff; font-weight: bold; border-color: ${accent}; vertical-align: top; }
 .pricing tr.total td.price div { margin: 2px 0; }
 .note { margin-top: 0.1in; color: #000; }
 .plain { color: #000; }
@@ -152,7 +152,7 @@ ${i === model.calendars.length - 1 && model.calendarNote ? `<div class="calendar
 <head>
 <meta charset="utf-8">
 <title>${escapeHtml(model.title)}</title>
-<style>${STYLE}</style>
+<style>${style(model.company.accent)}</style>
 </head>
 <body>
 ${page1}
@@ -170,7 +170,7 @@ ${screenFooter}
  */
 export function renderContractFooter(model: ContractModel): string {
   return `<div style="width:100%; margin:0 0.75in 0 1in; display:flex; justify-content:space-between; align-items:flex-end; font-family:Arial, Helvetica, sans-serif; font-size:9pt; color:#000; -webkit-print-color-adjust:exact;">
-<span class="pageNumber" style="color:${NAVY}; font-weight:bold; font-size:11pt;"></span>
+<span class="pageNumber" style="color:${model.company.accent}; font-weight:bold; font-size:11pt;"></span>
 <div style="text-align:right;">${model.footer.map((l) => `<div>${escapeHtml(l)}</div>`).join("")}</div>
 </div>`;
 }

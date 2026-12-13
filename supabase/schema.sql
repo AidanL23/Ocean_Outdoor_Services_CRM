@@ -1,6 +1,6 @@
 -- robbie_CRM schema, reconstructed from information_schema and pg_constraint
 -- exports of the live Supabase project. Structure only, no data.
--- Current as of supabase/migrations/010_maintenance_invoices.sql. Every migration is
+-- Current as of supabase/migrations/012_accent_colour.sql. Every migration is
 -- safe to re-run, so a database built from this file can still have them all applied.
 -- Not captured: RLS settings, functions and triggers (app uses the service-role key).
 -- save_service_agreement() is defined in migration 003 and replaced in 004; 004 also adds
@@ -13,7 +13,7 @@
 -- create_invoice_from_estimate() and delete_estimate(), and the "documents" Storage bucket.
 -- 010 replaces invoices_number (a draft maintenance invoice has no number until finalised),
 -- adds add_to_maintenance_draft() and the triggers that protect billed visits, extras,
--- agreements and lines, and releases a void invoice's lines.
+-- agreements and lines, and releases a void invoice's lines. 011 rewords delete_client().
 
 create table public.clients (
   id uuid primary key default gen_random_uuid(),
@@ -160,6 +160,9 @@ create table public.app_settings (
   sender_email text not null default '',
   payment_instructions text not null default '',
   logo_path text,
+  -- The company colour (012).
+  accent_color text not null default '#1d4ed8'
+    constraint app_settings_accent_color_check check (accent_color ~ '^#[0-9a-f]{6}$'),
   default_tax_rate numeric not null default 0,
   estimate_valid_days integer not null default 15,
   invoice_due_days integer not null default 10,

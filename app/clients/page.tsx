@@ -3,10 +3,13 @@ import { supabase } from "@/lib/supabase/server";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { ClientStatusBadge } from "@/components/ui/status-badge";
 import { LinkButton } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { LastContactCell, LastContactTag } from "@/components/last-contact";
 import { PhoneLink, EmailLink } from "@/components/contact-links";
 import { CLIENT_STATUSES, isClientStatus } from "@/lib/clients/status";
+import { searchClients } from "@/lib/clients/load";
+import { clientsHref, type ClientsView } from "@/lib/clients/search";
 import {
   calendarDate,
   parseClientSort,
@@ -18,36 +21,29 @@ import { APP_TIME_ZONE } from "@/lib/time-zone";
 import { agreementPriceLabel, agreementsSummary, currentPerType } from "@/lib/agreements/format";
 import type { AgreementStatus } from "@/lib/agreements/constants";
 import { cn } from "@/lib/utils";
+import { ClientFilters } from "./client-filters";
 
 export const dynamic = "force-dynamic";
-
-function clientsHref(status: string | null, sort: ClientSort, type: string | null) {
-  const params = new URLSearchParams();
-  if (status) params.set("status", status);
-  if (type) params.set("type", type);
-  if (sort !== "name") params.set("sort", sort);
-  const query = params.toString();
-  return query ? `/clients?${query}` : "/clients";
-}
 
 export default async function ClientsPage({
   searchParams,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const { status: statusParam, sort: sortParam, type: typeParam } = await searchParams;
+  const { q: qParam, status: statusParam, sort: sortParam, type: typeParam } = await searchParams;
+  const q = typeof qParam === "string" ? qParam.trim() : "";
   const activeFilter = isClientStatus(statusParam) ? statusParam : null;
   const sort = parseClientSort(sortParam);
 
   // The list is small, so counts, filtering and sorting are done in memory.
   const [
-    { data: everyClient, error },
+    foundClients,
     { data: lastContacts, error: lcError },
     { data: agreements, error: agError },
     thresholds,
     serviceTypes,
   ] = await Promise.all([
-    supabase.from("clients").select("id, name, phone, email, status").order("name"),
+    searchClients(q),
     supabase.from("client_last_contact").select("client_id, last_contact_at"),
     supabase
       .from("service_agreements")
@@ -59,7 +55,6 @@ export default async function ClientsPage({
     getServiceTypes(),
   ]);
 
-  if (error) throw new Error(error.message);
   if (lcError) throw new Error(lcError.message);
   if (agError) throw new Error(agError.message);
 
@@ -101,18 +96,18 @@ export default async function ClientsPage({
   const typeFilter = serviceTypes.find((t) => t.id === typeParam) ?? null;
   const typeId = typeFilter?.id ?? null;
   const allClients = typeId
-    ? everyClient.filter((c) => agreementsByClient.get(c.id)?.some((a) => a.typeId === typeId))
-    : everyClient;
+    ? foundClients.filter((c) => agreementsByClient.get(c.id)?.some((a) => a.typeId === typeId))
+    : foundClients;
   const typeCounts = new Map<string, number>();
   for (const list of agreementsByClient.values()) {
     for (const id of new Set(list.map((a) => a.typeId))) typeCounts.set(id, (typeCounts.get(id) ?? 0) + 1);
   }
-  const typeFilters = [
-    { value: null, label: "Any", count: null },
-    ...serviceTypes
-      .filter((t) => t.active || t.id === typeId)
-      .map((t) => ({ value: t.id, label: t.name, count: typeCounts.get(t.id) ?? 0 })),
-  ];
+  const typeOptions = serviceTypes
+    .filter((t) => t.active || t.id === typeId)
+    .map((t) => ({ value: t.id, label: `${t.name} (${typeCounts.get(t.id) ?? 0})` }));
+
+  // Every link keeps the rest of the view: the search, filters and sort.
+  const view: ClientsView = { q, status: activeFilter, type: typeId, sort };
 
   const lastContactById = new Map(lastContacts.map((r) => [r.client_id, r.last_contact_at]));
   const now = new Date();
@@ -142,10 +137,15 @@ export default async function ClientsPage({
   ];
 
   const activeLabel = CLIENT_STATUSES.find((s) => s.value === activeFilter)?.label;
+  const emptyText = `No ${activeLabel ? `“${activeLabel}” ` : ""}clients${
+    typeFilter ? ` with an active ${typeFilter.name} agreement` : ""
+  }${q ? ` match “${q}”` : ""}`;
 
   return (
     <div>
       <PageHeader title="Clients" actions={<LinkButton href="/clients/new">New client</LinkButton>} />
+
+      <ClientFilters view={view} typeOptions={typeOptions} />
 
       <nav aria-label="Filter by status" className="mb-4 flex flex-wrap gap-2">
         {filters.map((f) => {
@@ -153,7 +153,7 @@ export default async function ClientsPage({
           return (
             <Link
               key={f.label}
-              href={clientsHref(f.value, sort, typeId)}
+              href={clientsHref({ ...view, status: f.value })}
               aria-current={selected ? "page" : undefined}
               className={cn(
                 "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 font-semibold transition-colors",
@@ -169,51 +169,37 @@ export default async function ClientsPage({
         })}
       </nav>
 
-      <nav aria-label="Filter by agreement" className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="text-slate-600">Active agreement:</span>
-        {typeFilters.map((f) => {
-          const selected = f.value === typeId;
-          return (
-            <Link
-              key={f.label}
-              href={clientsHref(activeFilter, sort, f.value)}
-              aria-current={selected ? "page" : undefined}
-              className={cn(
-                "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 font-semibold transition-colors",
-                selected
-                  ? "border-primary bg-primary text-white"
-                  : "border-slate-400 bg-white text-slate-800 hover:bg-slate-50"
-              )}
-            >
-              {f.label}
-              {f.count !== null && <span className="font-medium tabular-nums">{f.count}</span>}
-            </Link>
-          );
-        })}
-      </nav>
+      {/* Always there, so a screen reader hears it change as you type. */}
+      <p role="status" className={q && clients.length > 0 ? "mb-3 text-slate-600" : "sr-only"}>
+        {q && `${clients.length === 1 ? "1 client matches" : `${clients.length} clients match`} “${q}”.`}
+      </p>
 
       {clients.length === 0 ? (
-        <p className="text-slate-600">
-          {typeFilter
-            ? `No ${activeLabel ? `“${activeLabel}” ` : ""}clients with an active ${typeFilter.name} agreement.`
-            : activeLabel
-              ? `No clients with status “${activeLabel}”.`
-              : "No clients yet."}
-        </p>
+        q ? (
+          <Card className="flex flex-col items-start gap-2">
+            <h2 className="text-base font-semibold text-slate-900 [overflow-wrap:anywhere]">{emptyText}.</h2>
+            <p className="text-slate-600">Search looks at names, phone numbers, emails and property addresses.</p>
+            <LinkButton href={clientsHref({ ...view, q: "" })} variant="secondary">
+              Clear search
+            </LinkButton>
+          </Card>
+        ) : (
+          <p className="text-slate-600">{activeLabel || typeFilter ? `${emptyText}.` : "No clients yet."}</p>
+        )
       ) : (
         <>
         {/* Phones get cards, with the table's two sorts above them. */}
         <nav aria-label="Sort" className="mb-2 flex items-center gap-4 md:hidden">
           <span className="text-slate-600">Sort:</span>
           <Link
-            href={clientsHref(activeFilter, "name", typeId)}
+            href={clientsHref({ ...view, sort: "name" })}
             aria-current={sort === "name" ? "true" : undefined}
             className={cn("inline-flex min-h-11 items-center text-primary", sort === "name" && "font-semibold")}
           >
             Name{sort === "name" ? " ↓" : ""}
           </Link>
           <Link
-            href={clientsHref(activeFilter, nextContactSort, typeId)}
+            href={clientsHref({ ...view, sort: nextContactSort })}
             aria-current={sort !== "name" ? "true" : undefined}
             className={cn("inline-flex min-h-11 items-center text-primary", sort !== "name" && "font-semibold")}
           >
@@ -232,6 +218,7 @@ export default async function ClientsPage({
                 </Link>
                 <ClientStatusBadge status={client.status} />
               </div>
+              {client.matchedAddress && <div className="text-slate-600">{client.matchedAddress}</div>}
               {agreementsByClient.has(client.id) && (
                 <div>{agreementsSummary(agreementsByClient.get(client.id)!)}</div>
               )}
@@ -256,7 +243,7 @@ export default async function ClientsPage({
         <Table>
           <Thead>
             <Th aria-sort={sort === "name" ? "ascending" : undefined}>
-              <Link href={clientsHref(activeFilter, "name", typeId)} className="text-primary hover:underline">
+              <Link href={clientsHref({ ...view, sort: "name" })} className="text-primary hover:underline">
                 Name{sort === "name" ? " ↓" : ""}
               </Link>
             </Th>
@@ -270,7 +257,7 @@ export default async function ClientsPage({
               }
             >
               <Link
-                href={clientsHref(activeFilter, nextContactSort, typeId)}
+                href={clientsHref({ ...view, sort: nextContactSort })}
                 className="whitespace-nowrap text-primary hover:underline"
                 title={
                   nextContactSort === "last_contact"
@@ -292,6 +279,9 @@ export default async function ClientsPage({
                   >
                     {client.name}
                   </Link>
+                  {client.matchedAddress && (
+                    <div className="max-w-64 whitespace-normal text-[13px] text-slate-600">{client.matchedAddress}</div>
+                  )}
                 </Td>
                 <Td className="whitespace-nowrap">{client.phone ? <PhoneLink phone={client.phone} /> : "—"}</Td>
                 <Td className="whitespace-nowrap">{client.email ? <EmailLink email={client.email} /> : "—"}</Td>

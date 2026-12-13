@@ -14,7 +14,7 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 
 ## How work is planned
 
-- Work comes from the client change brief, which lives **outside the repo** at `../Brefis/robbie_CRM_change_brief.md`. Do **one phase at a time**. Don't start the next phase until told.
+- Work comes from the client change brief, which lives **outside the repo** at `../Info and Brefis/robbie_CRM_change_brief.md`. Do **one phase at a time**. Don't start the next phase until told.
 - At the end of each phase, stop and report: what changed, SQL to run, how to test it in the app, and any open questions.
 - Every phase follows these steps in order, without skipping any: build → the user runs the migrations and checks it in the app → **code review** (`/code-review`; report the findings and fix only what the user agrees to; the user re-checks the fixes in the app) → commit → push → the user opens the PR → `npm test`, `npm run lint` and `npm run build` pass → merge. When the user asks to commit, first make sure the code review has been done; if it hasn't, say so and do it first.
 - When the user asks to circle back to something later, add it at once to the **Reminders** table under "Open items" in the change brief. Check that table at the start and end of every phase and before each phase's commit or PR, and raise anything due yourself.
@@ -26,7 +26,7 @@ A CRM for Ocean Outdoor Services (Robbie), a landscaping and outdoor services bu
 - Migrations must be safe to re-run and should fail loudly (and roll back) on unexpected data rather than silently changing it.
 - Prefer views for derived values (e.g. Last Contact) over stored columns that need syncing. Create views `with (security_invoker = true)`.
 - After a schema change, update `lib/supabase/types.ts` to match.
-- Robbie has no CRM database: his records are in a Google Sheet. At handover (Phase 9, when it goes online on Netlify, with login) the user creates the production Supabase project, builds the schema with every migration, and the sheet is imported into it.
+- Robbie has no CRM database: his records are in a Google Sheet. The user creates the production Supabase project in Phase 9 (online on Netlify, with login, made-up data only) and builds the schema with every migration. The sheet is imported into it in Phase 11, after the full security audit and the live-site check.
 
 ## Code conventions
 

@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Input, Textarea, Label, FieldGroup } from "@/components/ui/field";
+import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { CompanyLogo } from "@/components/company-logo";
+import { accentError, accentShades, DEFAULT_ACCENT, normaliseAccent } from "@/lib/company/accent";
 import { keepOnError, type Kept } from "@/lib/form-state";
 import type { CompanySettings } from "@/lib/settings";
 import { PlaceholderHelp } from "@/components/placeholder-help";
@@ -16,6 +18,7 @@ import {
 } from "@/lib/contracts/wording";
 import {
   removeLogo,
+  saveAccentColour,
   saveCompanyProfile,
   saveContractWording,
   saveDocumentSettings,
@@ -36,10 +39,20 @@ function useSettingsForm(action: Action) {
   );
 }
 
-function SaveRow({ state, label = "Save" }: { state: SettingsFormState; label?: string }) {
+function SaveRow({
+  state,
+  label = "Save",
+  disabled = false,
+}: {
+  state: SettingsFormState;
+  label?: string;
+  disabled?: boolean;
+}) {
   return (
     <div className="flex items-center gap-3">
-      <SubmitButton pendingLabel="Saving…">{label}</SubmitButton>
+      <SubmitButton pendingLabel="Saving…" {...(disabled && { disabled })}>
+        {label}
+      </SubmitButton>
       <p aria-live="polite" className="text-sm">
         {state.error ? (
           <span className="text-red-700">{state.error}</span>
@@ -108,6 +121,63 @@ export function CompanyProfileForm({ settings }: { settings: CompanySettings }) 
         />
       </FieldGroup>
       <SaveRow state={state} />
+    </form>
+  );
+}
+
+/** The picker and the text box set the same colour; the message and preview follow it as it changes. */
+export function AccentColourForm({ accent }: { accent: string }) {
+  const [state, formAction] = useActionState(saveAccentColour, initialState);
+  const [typed, setTyped] = useState(accent);
+  const hex = normaliseAccent(typed);
+  const problem = accentError(hex);
+  return (
+    <form action={formAction} className="max-w-lg space-y-4">
+      <div>
+        <Label htmlFor="accent_color">Colour (# and six letters or digits)</Label>
+        <div className="flex items-center gap-2">
+          <input
+            type="color"
+            aria-label="Pick a colour"
+            value={/^#[0-9a-f]{6}$/.test(hex) ? hex : accent}
+            onChange={(e) => setTyped(e.target.value)}
+            className="h-11 w-14 shrink-0 rounded-lg border border-slate-500 bg-white p-0.5"
+          />
+          <div className="w-36">
+            <Input
+              id="accent_color"
+              name="accent_color"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              aria-invalid={problem !== null}
+              aria-describedby="accent_color_message"
+            />
+          </div>
+          <Button type="button" variant="ghost" onClick={() => setTyped(DEFAULT_ACCENT)}>
+            Use the default blue
+          </Button>
+        </div>
+        <p
+          id="accent_color_message"
+          aria-live="polite"
+          className={problem ? "mt-2 text-sm text-red-700" : "mt-2 text-sm text-slate-600"}
+        >
+          {problem ?? "White text is readable on this colour."}
+        </p>
+      </div>
+      {!problem && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-page p-3 font-semibold">
+          <span className="text-slate-600">Preview</span>
+          <span className="rounded-lg px-4 py-2 text-white" style={{ background: hex }}>
+            Button
+          </span>
+          <span style={{ color: accentShades(hex).link }}>Link</span>
+        </div>
+      )}
+      {/* The message above already says what's wrong, so a refused colour isn't repeated here. */}
+      <SaveRow state={problem ? initialState : state} disabled={problem !== null} />
     </form>
   );
 }

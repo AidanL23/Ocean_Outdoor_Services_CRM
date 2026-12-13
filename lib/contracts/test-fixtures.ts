@@ -12,6 +12,7 @@ export const COMPANY: Company = {
   phone: "910-442-8514",
   email: "Oceanoutdoorservices@gmail.com",
   logo: null,
+  accent: "#4567e4",
 };
 
 export const AGREEMENT_702: ContractAgreement = {

@@ -9,6 +9,7 @@ import {
   getServiceTypes,
 } from "@/lib/settings";
 import {
+  AccentColourForm,
   CompanyProfileForm,
   ContractWordingForm,
   DocumentSettingsForm,
@@ -48,6 +49,16 @@ export default async function SettingsPage() {
           <CardTitle>Logo</CardTitle>
           <p className="mb-4 text-sm text-slate-600">PNG, JPEG or WebP, up to 2 MB.</p>
           <LogoForm logoPath={company.logo_path} />
+        </Card>
+
+        <Card>
+          <CardTitle>Company colour</CardTitle>
+          <p className="mb-4 text-sm text-slate-600">
+            Used for buttons, links and the current menu item, and on estimates, invoices and
+            contracts. White text has to be readable on it, so a pale colour is refused. PDFs
+            already saved keep the colour they were made with.
+          </p>
+          <AccentColourForm accent={company.accent_color} />
         </Card>
 
         <Card>

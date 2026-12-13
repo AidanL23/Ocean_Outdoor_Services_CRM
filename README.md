@@ -4,7 +4,7 @@ A CRM for Ocean Outdoor Services, a landscaping and outdoor services business: c
 
 ## Status
 
-Work follows a phased change brief (kept outside this repo). Phases 1–7 are done; Phase 8 (UI revamp) is in progress.
+Work follows a phased change brief (kept outside this repo). Phases 1–8 are done; Phase 8d is in progress.
 
 | Phase | What | Status |
 |---|---|---|
@@ -17,7 +17,8 @@ Work follows a phased change brief (kept outside this repo). Phases 1–7 are do
 | 6a | Estimates and invoices as PDFs | Done |
 | 6b | Maintenance contracts as PDFs, one pattern for documents | Done |
 | 7 | Auto-drafted monthly maintenance invoices | Done |
-| 8 | UI revamp | In progress |
+| 8 | UI revamp | Done |
+| 8d | Company colour, client search, dashboard | In progress |
 | 9 | Online hosting on Netlify, with login and backups | Planned |
 | 10 | Emailing documents | Planned |
 | Later | Moving to AWS or GCP | Possible |
@@ -26,9 +27,14 @@ There is **no login yet** (it comes with Phase 9), so only run the app where you
 
 ## What it does (as of Phase 7)
 
-**Dashboard** (`/`): counts of active projects (not completed, invoiced or archived), active clients, and unpaid invoices (drafts, void and uncollectible ones aren't counted).
+**Dashboard** (`/`)
+- **Next visits:** the planned visits of active agreements for the next 7 days, after any past ones not yet marked done or skipped.
+- **Unpaid invoices:** what is still owed after payments, overdue ones first (drafts, void and uncollectible ones aren't counted).
+- **Due for contact:** leads and active clients whose last contact is yellow or red, longest ago first. Clients never contacted aren't listed.
+- Counts of active clients, active projects (not completed, invoiced or archived) and unpaid invoices, under the title.
 
 **Clients** (`/clients`)
+- **Search** by part of a name, phone number (any format), email or property address; it works with the status and agreement filters and stays in the page's address.
 - Statuses: Lead, Active client, Declined, Past client, with filter chips and sorting by name or Last contact.
 - Last Contact: the newest note date per client, coloured green, yellow or red for Leads and Active Clients (thresholds on `/settings`).
 - Client page: properties, maintenance agreements, projects, estimates, invoices, saved PDFs and the activity log.
@@ -78,11 +84,12 @@ There is **no login yet** (it comes with Phase 9), so only run the app where you
 - **What a finalised invoice protects:** its visits and extras can't be changed or removed, the agreement's start month and billing type can't change, and its billing months can't drop below a month already billed. **Void** the invoice to free what it billed.
 - The invoice is addressed to the property its lines share, otherwise the client's first, and is headed “Pricing” with a “Total”.
 
-**Estimate and invoice documents**: each page links back to its project (or client), has one toolbar of buttons (Mark as paid, Create invoice or Finalise first, then Edit, Download PDF and Save sent copy, with the status buttons on the right), then payments and totals, saved PDFs and a preview of the document, styled after Robbie's V4 documents (blue band, logo and company details from settings). **Download PDF** saves it under his file naming (`P1061 Estimate - Fire Pit Area Installation 1 Cowrie Lane 9-15-2026.pdf`). **Save sent copy** stores the PDF as it is now in a private Supabase Storage bucket; saved copies open from the document, client and project pages (a draft estimate becomes Sent). PDFs are made on the server with a Chromium-based browser (Microsoft Edge or Chrome on Windows; set `CHROME_PATH` to use another).
+**Estimate and invoice documents**: each page links back to its project (or client), has one toolbar of buttons (Mark as paid, Create invoice or Finalise first, then Edit, Download PDF and Save sent copy, with the status buttons on the right), then payments and totals, saved PDFs and a preview of the document, styled after Robbie's V4 documents (band in the company colour, logo and company details from settings). **Download PDF** saves it under his file naming (`P1061 Estimate - Fire Pit Area Installation 1 Cowrie Lane 9-15-2026.pdf`). **Save sent copy** stores the PDF as it is now in a private Supabase Storage bucket; saved copies open from the document, client and project pages (a draft estimate becomes Sent). PDFs are made on the server with a Chromium-based browser (Microsoft Edge or Chrome on Windows; set `CHROME_PATH` to use another).
 
 **Settings** (`/settings`)
 - **Company:** name, address, phone, email, sender email and payment instructions. The name shows in the menu (down the side on a laptop, behind a Menu button on a phone) and the browser tab title.
 - **Logo:** PNG, JPEG or WebP up to 2 MB, stored in a private Supabase Storage bucket and shown in that menu.
+- **Company colour:** one colour for buttons, links and the current menu item, and on estimates, invoices and contracts. A colour too pale for white text is refused; hover and link shades are worked out from it. Saved PDFs keep the colour they were made with.
 - **Documents and numbering:** default tax rate, estimate valid days, invoice due days, and the next P and M numbers (which can't go back to a number already used).
 - **Standard wording** for estimates and the invoice message, and **contract wording**, copied to each new document.
 - Last Contact colour thresholds, and the lists of service types, service tasks and extras.
@@ -98,7 +105,7 @@ Next.js 16 (App Router, server actions), React 19, Tailwind CSS v4, Supabase (Po
 1. Install: `npm install`
 2. Environment: copy `.env.example` to `.env.local` and fill in your Supabase project's URL and service-role key (Project Settings → API). `.env*` files are git-ignored.
 3. Database: in the Supabase **SQL Editor**:
-   - **New project:** run `supabase/schema.sql`, then `supabase/migrations/003_service_agreements.sql`, `004_visits_and_extras.sql`, `005_edit_delete.sql`, `006_company_and_numbering.sql`, `007_next_number_guard.sql`, `008_estimates_and_documents.sql`, `009_contracts.sql` and `010_maintenance_invoices.sql`, in that order (`schema.sql` holds the tables but not the database functions, triggers and Storage bucket those migrations define).
+   - **New project:** run `supabase/schema.sql`, then `supabase/migrations/003_service_agreements.sql`, `004_visits_and_extras.sql`, `005_edit_delete.sql`, `006_company_and_numbering.sql`, `007_next_number_guard.sql`, `008_estimates_and_documents.sql`, `009_contracts.sql`, `010_maintenance_invoices.sql` and `011_past_client_wording.sql`, in that order (`schema.sql` holds the tables but not the database functions, triggers and Storage bucket those migrations define).
    - **Existing project:** run each migration in `supabase/migrations/` it hasn't had yet, in number order. Every migration is safe to re-run, and stops without changing anything if it finds data it doesn't expect.
 4. Run: `npm run dev` and open http://localhost:3000.
 5. On `/settings`, enter the company name and details, upload a logo, and set the next project (P) and maintenance (M) numbers.

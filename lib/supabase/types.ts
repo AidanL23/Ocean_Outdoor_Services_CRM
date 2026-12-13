@@ -301,6 +301,7 @@ export type Database = {
           sender_email: string
           payment_instructions: string
           logo_path: string | null
+          accent_color: string
           default_tax_rate: number
           estimate_valid_days: number
           invoice_due_days: number
@@ -331,6 +332,7 @@ export type Database = {
           sender_email?: string
           payment_instructions?: string
           logo_path?: string | null
+          accent_color?: string
           default_tax_rate?: number
           estimate_valid_days?: number
           invoice_due_days?: number
@@ -361,6 +363,7 @@ export type Database = {
           sender_email?: string
           payment_instructions?: string
           logo_path?: string | null
+          accent_color?: string
           default_tax_rate?: number
           estimate_valid_days?: number
           invoice_due_days?: number

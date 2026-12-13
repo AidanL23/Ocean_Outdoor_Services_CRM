@@ -1,5 +1,5 @@
 // An estimate or invoice as a self-contained HTML page, styled after Robbie's V4 documents
-// (blue header band, logo, company details from settings). The same HTML is shown as the
+// (header band in the company colour, logo, company details from settings). The same HTML is shown as the
 // preview and printed to PDF by headless Chromium (pdf.ts). Pure, unit tested in render.test.ts.
 
 import type { DocumentModel, SummaryRow } from "./model";
@@ -15,9 +15,7 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-const BLUE = "#0070c0";
-
-const STYLE = `
+const style = (accent: string) => `
 @page { size: letter; margin: 0.5in 0 0.4in 0; }
 @page :first { margin-top: 0; }
 * { box-sizing: border-box; }
@@ -25,7 +23,7 @@ html, body { margin: 0; padding: 0; }
 body { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; font-size: 10.5pt; color: #000; line-height: 1.22;
   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { width: 8.5in; margin: 0 auto; background: #fff; }
-.band { background: ${BLUE}; color: #fff; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+.band { background: ${accent}; color: #fff; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   gap: 0.25in; padding: 0.15in 0.5in; min-height: 1.62in; }
 .band .company { font-size: 12pt; line-height: 1.25; }
 .band .company .name { font-size: 14pt; }
@@ -42,7 +40,7 @@ h2 { font-size: 12.5pt; margin: 0.14in 0 0.02in; page-break-after: avoid; }
 p { margin: 0 0 0.09in; white-space: pre-line; orphans: 2; widows: 2; }
 table { width: 100%; border-collapse: collapse; margin: 0.05in 0 0.15in; page-break-inside: auto; }
 tr { page-break-inside: avoid; }
-th { background: ${BLUE}; color: #fff; font-size: 10pt; text-align: left; padding: 2px 8px; border: 1px solid #000; }
+th { background: ${accent}; color: #fff; font-size: 10pt; text-align: left; padding: 2px 8px; border: 1px solid #000; }
 td { padding: 3px 8px; border: 1px solid #000; vertical-align: top; }
 th.amount, td.amount { text-align: right; width: 1.6in; white-space: nowrap; }
 th.date, td.date { width: 0.95in; }
@@ -123,7 +121,7 @@ ${summaryRowsHtml(doc.estimateSummary, 2)}
 <head>
 <meta charset="utf-8">
 <title>${text(title)}</title>
-<style>${STYLE}</style>
+<style>${style(company.accent)}</style>
 </head>
 <body>
 <div class="page">
