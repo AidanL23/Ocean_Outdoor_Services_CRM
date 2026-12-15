@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase/server";
 import { Table, Thead, Th, Tr, Td } from "@/components/ui/table";
 import { ClientStatusBadge } from "@/components/ui/status-badge";
 import { LinkButton } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, inkLinkClasses } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { LastContactCell, LastContactTag } from "@/components/last-contact";
 import { PhoneLink, EmailLink } from "@/components/contact-links";
@@ -212,7 +212,7 @@ export default async function ClientsPage({
               <div className="flex items-center justify-between gap-2">
                 <Link
                   href={`/clients/${client.id}`}
-                  className="inline-flex min-h-11 min-w-0 items-center text-[15px] font-bold text-primary"
+                  className={cn("inline-flex min-h-11 min-w-0 items-center text-base", inkLinkClasses)}
                 >
                   {client.name}
                 </Link>
@@ -223,7 +223,7 @@ export default async function ClientsPage({
                 <div>{agreementsSummary(agreementsByClient.get(client.id)!)}</div>
               )}
               <div className="flex items-center justify-between gap-2">
-                <span>{client.phone ? <PhoneLink phone={client.phone} /> : "No phone"}</span>
+                <span>{client.phone ? <PhoneLink phone={client.phone} icon /> : <span className="text-slate-600">No phone</span>}</span>
                 <LastContactTag
                   lastContactAt={client.lastContactAt}
                   clientStatus={client.status}
@@ -273,10 +273,7 @@ export default async function ClientsPage({
             {clients.map((client) => (
               <Tr key={client.id}>
                 <Td className="whitespace-nowrap">
-                  <Link
-                    href={`/clients/${client.id}`}
-                    className="font-semibold text-primary hover:underline"
-                  >
+                  <Link href={`/clients/${client.id}`} className={cn("text-[15px]", inkLinkClasses)}>
                     {client.name}
                   </Link>
                   {client.matchedAddress && (

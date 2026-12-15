@@ -23,6 +23,7 @@ import { calendarDate } from "@/lib/contact/last-contact";
 import { formatDate } from "@/lib/agreements/schedule";
 import { APP_TIME_ZONE } from "@/lib/time-zone";
 import { invoiceNumberLabel } from "@/lib/invoices/format";
+import { isOverdue } from "@/lib/invoices/owed";
 import { projectNumberLabel } from "@/lib/jobs/number";
 import { documentTotals, formatMoney, formatTaxRate } from "@/lib/documents/totals";
 import { documentLabel, documentPath } from "@/lib/documents/paths";
@@ -134,7 +135,14 @@ export async function DocumentView({ id, type }: { id: string; type: DocumentTyp
         }
         meta={
           <>
-            <StatusBadge status={doc.status} />
+            {/* "Overdue" in place of "Unpaid" when it is, as on every list (the status buttons below keep Unpaid). */}
+            <StatusBadge
+              status={
+                isOverdue({ status: doc.status, due_date: doc.due_date, amountDue: totals.amountDue, paymentCount: paid.length }, today)
+                  ? "overdue"
+                  : doc.status
+              }
+            />
             {/* The back link above names the project, or the client when there is none. */}
             {doc.jobs && doc.clients && (
               <Link href={`/clients/${doc.clients.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>

@@ -19,10 +19,13 @@ export function AddPanel({
   title,
   addLabel,
   canAdd = true,
+  plain = false,
   form,
   children,
 }: {
   title: React.ReactNode;
+  /** In a section with no card around it (see CardHeader). */
+  plain?: boolean;
   /** e.g. "Add property": shown as "+ Add property". */
   addLabel: string;
   /** False hides "+ Add …", e.g. on a void invoice. */
@@ -47,6 +50,7 @@ export function AddPanel({
     <>
       <CardHeader
         title={title}
+        plain={plain}
         action={
           canAdd && (
             <button ref={toggle} type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cardActionClasses}>

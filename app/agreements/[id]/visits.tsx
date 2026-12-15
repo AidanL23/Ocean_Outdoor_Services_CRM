@@ -6,7 +6,9 @@
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { VisitStatusBadge } from "@/components/ui/status-badge";
+import { VisitStatusBadge, badgeClasses } from "@/components/ui/status-badge";
+import { TONE } from "@/lib/badge-tones";
+import { cn } from "@/lib/utils";
 import { Input, Label, Select, Textarea } from "@/components/ui/field";
 import { formatMoney } from "@/lib/agreements/format";
 import { moneyInputValue } from "@/lib/agreements/input";
@@ -212,15 +214,22 @@ export function VisitItem({
     if (result.saved) setMode("view");
     return result;
   }, initial);
-  const future = visit.date > today;
+  const planned = visit.status === "planned";
+  // Done only from the visit's day: one done early has its date edited first.
+  const due = planned && visit.date <= today;
 
   return (
     <li className="border-b border-slate-200 py-2 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="w-24 text-sm tabular-nums text-slate-900">
+        <span className="w-24 text-sm font-semibold tabular-nums text-slate-900">
           {formatDate(visit.date, { weekday: "short", month: "short", day: "numeric" })}
         </span>
-        <VisitStatusBadge status={visit.status} />
+        {/* Its day has passed and it wasn't marked done or skipped (as on the dashboard). */}
+        {planned && visit.date < today ? (
+          <span className={cn(badgeClasses, TONE.amber)}>Not marked</span>
+        ) : (
+          <VisitStatusBadge status={visit.status} />
+        )}
         {visit.added && (
           <span className="text-xs text-blue-700" title="Not on the schedule: a one-off visit, or one moved off its scheduled date.">
             added
@@ -229,27 +238,25 @@ export function VisitItem({
         {showPrice && <span className="text-sm tabular-nums text-slate-600">{formatMoney(visit.price)}</span>}
         {visit.notes && <span className="text-sm text-slate-600 whitespace-pre-line">{visit.notes}</span>}
         {visit.billed && <BilledTag billed={visit.billed} />}
-        {/* On a phone the buttons take their own row, Done and Skip first. */}
+        {/* On a phone the buttons take their own row, Done and Skip first. Done and Skip stand
+            out only on a visit that is due; a later one has a quiet Skip. */}
         <div className="flex w-full flex-wrap items-center gap-1.5 md:ml-auto md:w-auto">
           <form action={statusAction} className="flex gap-1.5">
-            {visit.status === "planned" ? (
+            {planned ? (
               <>
-                {/* The tooltip sits on a wrapper: a disabled button gets no hover (pointer-events-none). */}
-                <span
-                  className="inline-flex"
-                  title={future ? "This visit's date hasn't come yet. If it was done early, edit its date first." : undefined}
-                >
-                  <Button
-                    type="submit"
-                    name="status"
-                    value="done"
-                    size="sm"
-                    disabled={statusPending || future}
-                  >
+                {due && (
+                  <Button type="submit" name="status" value="done" size="sm" disabled={statusPending}>
                     Done
                   </Button>
-                </span>
-                <Button type="submit" name="status" value="skipped" variant="secondary" size="sm" disabled={statusPending}>
+                )}
+                <Button
+                  type="submit"
+                  name="status"
+                  value="skipped"
+                  variant={due ? "secondary" : "ghost"}
+                  size="sm"
+                  disabled={statusPending}
+                >
                   Skip
                 </Button>
               </>
@@ -265,7 +272,7 @@ export function VisitItem({
           <Button type="button" variant="ghost" size="sm" onClick={() => setMode(mode === "extra" ? "view" : "extra")}>
             Add extra
           </Button>
-          {visit.status === "planned" && !isFinal(visit.billed) && (
+          {planned && !isFinal(visit.billed) && (
             <ConfirmButton
               action={removeVisit.bind(null, visit.id)}
               label="Remove"
@@ -276,11 +283,6 @@ export function VisitItem({
           )}
         </div>
       </div>
-      {visit.status === "planned" && future && (
-        <p className="mt-1 text-xs text-slate-600 md:hidden">
-          Done is off until this visit&apos;s date. If it was done early, edit its date first.
-        </p>
-      )}
       <ErrorText error={statusState.error} className="mt-1" />
 
       {mode === "edit" && (

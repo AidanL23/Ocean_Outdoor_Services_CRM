@@ -28,13 +28,22 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const { accent } = await getBranding();
-  const { hover, link } = accentShades(accent);
+  const { hover, link, sidebar, panel, panelEdge } = accentShades(accent);
   return (
     <html
       lang="en"
       className={`${inter.variable} h-full antialiased`}
       // The company colour, used by the classes in globals.css.
-      style={{ "--accent": accent, "--accent-hover": hover, "--accent-link": link } as React.CSSProperties}
+      style={
+        {
+          "--accent": accent,
+          "--accent-hover": hover,
+          "--accent-link": link,
+          "--accent-sidebar": sidebar,
+          "--accent-panel": panel,
+          "--accent-panel-edge": panelEdge,
+        } as React.CSSProperties
+      }
     >
       {/* Side menu on laptop screens; on a phone, a top bar with a Menu button. */}
       <body className="flex min-h-full flex-col font-sans text-sm leading-normal md:flex-row">

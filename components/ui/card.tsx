@@ -43,9 +43,18 @@ export function EmptyCard({ title, children }: { title: React.ReactNode; childre
  * high; the negative margin keeps the title and the list below where a plain CardTitle
  * puts them.
  */
-export function CardHeader({ title, action }: { title: React.ReactNode; action?: React.ReactNode }) {
+export function CardHeader({
+  title,
+  action,
+  plain = false,
+}: {
+  title: React.ReactNode;
+  action?: React.ReactNode;
+  /** Heads a section with no card around it, so there is no padding to pull up into. */
+  plain?: boolean;
+}) {
   return (
-    <div className="-mt-2.5 mb-0.5 flex min-h-11 items-center justify-between gap-2">
+    <div className={cn("mb-0.5 flex min-h-11 items-center justify-between gap-2", !plain && "-mt-2.5")}>
       <h2 className="text-base font-semibold text-slate-900">{title}</h2>
       {action}
     </div>
@@ -60,12 +69,27 @@ export function CardRows({ className, ...props }: React.ComponentProps<"ul">) {
   return <ul className={cn("divide-y divide-slate-200 border-t border-slate-200", className)} {...props} />;
 }
 
+/**
+ * CardRows for a secondary section with no card around it (Phase 8e), with dividers a shade
+ * darker so they show on the grey page.
+ */
+export function PlainRows({ className, ...props }: React.ComponentProps<"ul">) {
+  return <ul className={cn("divide-y divide-[#d5dce7] border-t border-[#d5dce7]", className)} {...props} />;
+}
+
 export function CardRow({ className, ...props }: React.ComponentProps<"li">) {
   return <li className={cn("flex justify-between gap-3 py-2.5", className ?? "items-center")} {...props} />;
 }
 
 /** Add to a link in a list or header: 44px high on a phone, plain text on a laptop. */
 export const tapLinkClasses = "inline-block py-3 md:inline md:py-0";
+
+// Phase 8e: the company colour is for actions, so names and contact details are links in
+// dark or grey text, underlined on hover and focus so they still read as links.
+/** A name or title that is a link: bold dark text. */
+export const inkLinkClasses = "font-semibold text-ink hover:underline focus-visible:underline";
+/** A secondary link (phone, email, address): grey text. */
+export const softLinkClasses = "text-slate-600 hover:underline focus-visible:underline";
 
 /** The text-style link for a card's action ("+ New agreement"). */
 export const cardActionClasses =

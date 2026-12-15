@@ -105,17 +105,33 @@ export function ClientFilters({
       <div className="min-w-0 flex-[1_1_300px]">
         <Label htmlFor="client_search">Search</Label>
         <div className="flex gap-2">
-          <Input
-            id="client_search"
-            type="search"
-            // The Clear button does this job on every browser.
-            className="[&::-webkit-search-cancel-button]:hidden"
-            enterKeyHint="search"
-            autoComplete="off"
-            placeholder="Name, phone, email or street"
-            value={text}
-            onChange={(e) => changeText(e.target.value)}
-          />
+          <div className="relative min-w-0 flex-1">
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-600"
+            >
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="M20 20l-4.2-4.2" />
+            </svg>
+            <Input
+              id="client_search"
+              type="search"
+              // The Clear button does this job on every browser.
+              className="pl-10 [&::-webkit-search-cancel-button]:hidden"
+              enterKeyHint="search"
+              autoComplete="off"
+              placeholder="Name, phone, email or street"
+              value={text}
+              onChange={(e) => changeText(e.target.value)}
+            />
+          </div>
           {text && (
             <Button type="button" variant="secondary" onClick={() => changeText("")}>
               Clear
