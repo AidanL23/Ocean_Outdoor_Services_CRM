@@ -1,21 +1,37 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { Card, CardTitle, CardHeader, CardRows, CardRow, cardActionClasses, tapLinkClasses, EmptyCard } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import {
+  Card,
+  CardTitle,
+  CardHeader,
+  CardRows,
+  cardActionClasses,
+  EmptyCard,
+  PlainRows,
+  inkLinkClasses,
+  softLinkClasses,
+} from "@/components/ui/card";
+import { cn, plural } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { AddPanel, CancelAdd } from "@/components/ui/add-panel";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Input, Textarea, Label, FieldGroup } from "@/components/ui/field";
 import { LinkButton } from "@/components/ui/button";
+import { RowLink } from "@/components/ui/row-link";
 import { StatusBadge, ClientStatusBadge, AgreementStatusBadge } from "@/components/ui/status-badge";
 import { ActivityNotes, ActivityNoteForm, ACTIVITY_NOTE_COLUMNS } from "@/components/activity-log";
 import { LastContactBadge } from "@/components/last-contact";
+import { DocumentRow } from "@/components/document-row";
 import { addProperty, addActivityNote } from "@/app/clients/actions";
 import { getContactThresholds } from "@/lib/settings";
 import { agreementPriceLabel } from "@/lib/agreements/format";
 import { formatDate } from "@/lib/agreements/schedule";
+import { calendarDate } from "@/lib/contact/last-contact";
+import { APP_TIME_ZONE } from "@/lib/time-zone";
+import { formatMoney, roundCents } from "@/lib/documents/totals";
 import { invoiceNumberLabel } from "@/lib/invoices/format";
+import { listedDocument } from "@/lib/invoices/owed";
 import { projectNumberLabel } from "@/lib/jobs/number";
 import { SentDocuments } from "@/components/sent-documents";
 import { PhoneLink, EmailLink, AddressLink } from "@/components/contact-links";
@@ -34,7 +50,7 @@ export default async function ClientDetailPage({
     { data: properties },
     { data: jobs },
     { data: notes },
-    { data: invoices },
+    { data: invoices, error: invoicesError },
     { data: lastContact, error: lastContactError },
     { data: agreements, error: agreementsError },
     thresholds,
@@ -60,7 +76,9 @@ export default async function ClientDetailPage({
         .order("created_at", { ascending: false }),
       supabase
         .from("invoices")
-        .select("id, document_type, number, title, status, invoice_date")
+        .select(
+          "id, document_type, number, title, status, invoice_date, due_date, tax_rate, jobs(title), invoice_line_items(qty, unit_price, discount_pct), payments(amount)"
+        )
         .eq("client_id", id)
         .order("invoice_number", { ascending: false }),
       supabase
@@ -89,14 +107,29 @@ export default async function ClientDetailPage({
     ]);
 
   if (!client) notFound();
+  if (invoicesError) throw new Error(invoicesError.message);
   if (lastContactError) throw new Error(lastContactError.message);
   if (agreementsError) throw new Error(agreementsError.message);
   if (pdfsError) throw new Error(pdfsError.message);
   if (contractPdfsError) throw new Error(contractPdfsError.message);
   // Estimates', invoices' and contracts' saved PDFs, newest first.
   const savedPdfs = [...pdfs, ...contractPdfs].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const estimates = (invoices ?? []).filter((d) => d.document_type === "estimate");
-  const realInvoices = (invoices ?? []).filter((d) => d.document_type === "invoice");
+  const today = calendarDate(new Date(), APP_TIME_ZONE);
+  const documents = invoices.map((d) => ({ ...d, listed: listedDocument(d, today) }));
+  const estimates = documents.filter((d) => d.document_type === "estimate");
+  const realInvoices = documents.filter((d) => d.document_type === "invoice");
+
+  // The page's lead: what the client owes, if anything (the same rule as the dashboard).
+  const owing = realInvoices.filter((d) => d.status === "unpaid" && d.listed.amountDue > 0);
+  const amountDue = roundCents(owing.reduce((sum, d) => sum + d.listed.amountDue, 0));
+  const overdueSince = owing
+    .filter((d) => d.listed.overdue)
+    .map((d) => d.due_date!)
+    .sort()[0];
+  const nextDue = owing
+    .map((d) => d.due_date)
+    .filter((d) => d !== null)
+    .sort()[0];
 
   return (
     <div>
@@ -116,7 +149,7 @@ export default async function ClientDetailPage({
         meta={
           (client.phone || client.email) && (
             <>
-              {client.phone && <PhoneLink phone={client.phone} />}
+              {client.phone && <PhoneLink phone={client.phone} icon />}
               {client.email && <EmailLink email={client.email} />}
             </>
           )
@@ -132,9 +165,35 @@ export default async function ClientDetailPage({
       />
 
       {/* Two columns on a laptop: the client's work on the left, properties and notes on the right.
-          On a phone the columns dissolve into one list: agreements, properties, then the rest. */}
-      <div className="flex flex-wrap items-start gap-4 max-md:flex-col max-md:items-stretch">
+          On a phone the columns dissolve into one list: amount due, agreements, properties, then the rest. */}
+      <div className="flex flex-wrap items-start gap-6 max-md:flex-col max-md:items-stretch max-md:gap-4">
         <div className="flex min-w-0 flex-[999_1_460px] flex-col gap-4 max-md:contents">
+          {amountDue > 0 && (
+            <section
+              aria-labelledby="amount-due-heading"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-panel-edge bg-panel px-5 py-4 max-md:order-[-3]"
+            >
+              <div>
+                <h2 id="amount-due-heading" className="font-semibold text-slate-700">
+                  Amount due
+                </h2>
+                <div className="text-[30px] font-bold leading-tight tabular-nums">{formatMoney(amountDue)}</div>
+                {overdueSince ? (
+                  <div className="font-semibold text-red-900">Overdue since {formatDate(overdueSince)}</div>
+                ) : (
+                  nextDue && <div className="text-slate-700">Due {formatDate(nextDue)}</div>
+                )}
+              </div>
+              {owing.length === 1 ? (
+                <LinkButton href={`/invoices/${owing[0].id}`} variant="secondary">
+                  Open invoice {invoiceNumberLabel(owing[0].number)}
+                </LinkButton>
+              ) : (
+                <span className="text-slate-700">{plural(owing.length, "unpaid invoice")}, listed below</span>
+              )}
+            </section>
+          )}
+
           <Card className="max-md:order-[-2]">
             <CardHeader
               title="Service agreements"
@@ -147,29 +206,24 @@ export default async function ClientDetailPage({
             {agreements.length > 0 ? (
               <CardRows>
                 {agreements.map((a) => (
-                  <CardRow key={a.id}>
-                    <div className="min-w-0">
-                      {/* 44px high on a phone: it leads to the areas and tasks. */}
-                      <Link
-                        href={`/agreements/${a.id}`}
-                        className="inline-block py-3 font-semibold text-primary hover:underline md:inline md:py-0"
-                      >
-                        {a.service_types?.name ?? "Agreement"}
-                      </Link>
-                      <div className="text-slate-600">
-                        {formatDate(a.start_date)} – {formatDate(a.end_date)}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-                      <span className="font-semibold">
-                        {agreementPriceLabel({
-                          ...a,
-                          partPrices: a.agreement_schedule_parts.map((p) => Number(p.price_per_visit)),
-                        })}
-                      </span>
-                      <AgreementStatusBadge status={a.status} />
-                    </div>
-                  </CardRow>
+                  <li key={a.id}>
+                    <RowLink
+                      href={`/agreements/${a.id}`}
+                      title={a.service_types?.name ?? "Agreement"}
+                      detail={`${formatDate(a.start_date)} – ${formatDate(a.end_date)}`}
+                      aside={
+                        <>
+                          <span className="font-bold tabular-nums">
+                            {agreementPriceLabel({
+                              ...a,
+                              partPrices: a.agreement_schedule_parts.map((p) => Number(p.price_per_visit)),
+                            })}
+                          </span>
+                          <AgreementStatusBadge status={a.status} />
+                        </>
+                      }
+                    />
+                  </li>
                 ))}
               </CardRows>
             ) : (
@@ -189,12 +243,14 @@ export default async function ClientDetailPage({
             {jobs && jobs.length > 0 ? (
               <CardRows>
                 {jobs.map((job) => (
-                  <CardRow key={job.id}>
-                    <Link href={`/projects/${job.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>
-                      {projectNumberLabel(job.project_number)} · {job.title}
-                    </Link>
-                    <StatusBadge status={job.status} />
-                  </CardRow>
+                  <li key={job.id}>
+                    <RowLink
+                      href={`/projects/${job.id}`}
+                      title={job.title}
+                      detail={projectNumberLabel(job.project_number)}
+                      aside={<StatusBadge status={job.status} />}
+                    />
+                  </li>
                 ))}
               </CardRows>
             ) : (
@@ -209,15 +265,14 @@ export default async function ClientDetailPage({
               <CardTitle>Estimates</CardTitle>
               <CardRows>
                 {estimates.map((est) => (
-                  <CardRow key={est.id}>
-                    <span>
-                      <Link href={`/estimates/${est.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>
-                        {invoiceNumberLabel(est.number)}
-                      </Link>
-                      {est.title && <> {est.title}</>}
-                    </span>
-                    <StatusBadge status={est.status} />
-                  </CardRow>
+                  <DocumentRow
+                    key={est.id}
+                    id={est.id}
+                    type={est.document_type}
+                    number={est.number}
+                    title={est.title ?? est.jobs?.title ?? "Estimate"}
+                    listed={est.listed}
+                  />
                 ))}
               </CardRows>
             </Card>
@@ -230,19 +285,23 @@ export default async function ClientDetailPage({
               <CardTitle>Invoices</CardTitle>
               <CardRows>
                 {realInvoices.map((inv) => (
-                  <CardRow key={inv.id}>
-                    <Link href={`/invoices/${inv.id}`} className={cn(tapLinkClasses, "text-primary hover:underline")}>
-                      {invoiceNumberLabel(inv.number)}
-                    </Link>
-                    <StatusBadge status={inv.status} />
-                  </CardRow>
+                  <DocumentRow
+                    key={inv.id}
+                    id={inv.id}
+                    type={inv.document_type}
+                    number={inv.number}
+                    title={inv.title ?? inv.jobs?.title ?? "Invoice"}
+                    listed={inv.listed}
+                  />
                 ))}
               </CardRows>
             </Card>
           )}
 
           {savedPdfs.length === 0 ? (
-            <EmptyCard title="Saved PDFs (as sent)">No PDFs saved yet.</EmptyCard>
+            <p className="px-5 text-slate-600">
+              <span className="font-semibold text-ink">Saved PDFs (as sent)</span>&nbsp; No PDFs saved yet.
+            </p>
           ) : (
             <Card>
               <CardTitle>Saved PDFs (as sent)</CardTitle>
@@ -251,9 +310,11 @@ export default async function ClientDetailPage({
           )}
         </div>
 
-        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 max-md:contents">
-          <Card className="max-md:order-[-1]">
+        {/* Lighter than the cards on the left: no card around them. */}
+        <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 max-md:contents">
+          <section className="max-md:order-[-1]">
             <AddPanel
+              plain
               title="Properties"
               addLabel="Add property"
               form={
@@ -274,40 +335,42 @@ export default async function ClientDetailPage({
               }
             >
               {properties && properties.length > 0 ? (
-                <CardRows>
+                <PlainRows>
                   {properties.map((p) => (
-                    <CardRow key={p.id} className="items-start">
+                    <li key={p.id} className="flex items-start justify-between gap-3 py-2.5">
                       <div className="min-w-0">
-                        <div className="font-semibold">
-                          <AddressLink address={p.address} />
-                        </div>
+                        <AddressLink address={p.address} tone={inkLinkClasses} />
                         {p.site_instructions && <div className="text-slate-600">{p.site_instructions}</div>}
                       </div>
                       <Link
                         href={`/clients/${client.id}/properties/${p.id}/edit`}
-                        className="inline-flex min-h-11 min-w-11 shrink-0 justify-end py-3 text-primary hover:underline md:min-h-0 md:min-w-0 md:py-0"
+                        className={cn(
+                          "inline-flex min-h-11 min-w-11 shrink-0 justify-end py-3 font-semibold md:min-h-0 md:min-w-0 md:py-0",
+                          softLinkClasses
+                        )}
                         aria-label={`Edit ${p.address}`}
                       >
                         Edit
                       </Link>
-                    </CardRow>
+                    </li>
                   ))}
-                </CardRows>
+                </PlainRows>
               ) : (
                 <p className="text-slate-600">No properties yet.</p>
               )}
             </AddPanel>
-          </Card>
+          </section>
 
-          <Card>
+          <section>
             <AddPanel
+              plain
               title="Activity"
               addLabel="Add note"
               form={<ActivityNoteForm action={addActivityNote.bind(null, client.id, null)} />}
             >
               <ActivityNotes notes={notes} />
             </AddPanel>
-          </Card>
+          </section>
         </div>
       </div>
     </div>

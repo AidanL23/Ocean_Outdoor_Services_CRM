@@ -4,16 +4,19 @@
    Use them as Tailwind classes: bg-page, border-line, bg-primary, text-primary, bg-sidebar, text-ink.
    Status badges use Tailwind's own green/amber/blue/red/slate shades (see
    lib/badge-tones.ts).
-   The company colour comes from settings: app/layout.tsx sets --accent, --accent-hover and
-   --accent-link on every page (lib/company/accent.ts). Text uses --accent-link, so
-   text-primary can be slightly darker than bg-primary. */
+   The company colour comes from settings: app/layout.tsx sets --accent and its shades on
+   every page (lib/company/accent.ts). Text uses --accent-link, so text-primary can be
+   slightly darker than bg-primary. The sidebar is a very dark shade of it, and a page's lead
+   panel (bg-panel, border-panel-edge) a very pale one (Phase 8e). */
 @theme inline {
   --color-page: #f3f5f9;
   --color-line: #dbe1ea;
   --color-primary: var(--accent);
   --color-primary-hover: var(--accent-hover);
   --text-color-primary: var(--accent-link);
-  --color-sidebar: #0f1f3d;
+  --color-sidebar: var(--accent-sidebar);
+  --color-panel: var(--accent-panel);
+  --color-panel-edge: var(--accent-panel-edge);
   --color-ink: #0f172a;
   --font-sans: var(--font-inter), system-ui, sans-serif;
 }

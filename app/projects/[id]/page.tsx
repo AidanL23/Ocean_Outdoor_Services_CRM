@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase/server";
-import { Card, CardTitle, CardRows, CardRow, tapLinkClasses } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { Card, CardTitle, CardRows } from "@/components/ui/card";
 import { PageHeader, BackLink } from "@/components/ui/page-header";
 import { AddPanel } from "@/components/ui/add-panel";
 import { LinkButton } from "@/components/ui/button";
@@ -13,10 +11,13 @@ import { archiveJob, unarchiveJob } from "@/app/projects/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ARCHIVED_JOB_STATUS } from "@/lib/jobs/status";
 import { projectNumberLabel } from "@/lib/jobs/number";
-import { invoiceNumberLabel } from "@/lib/invoices/format";
-import { documentLabel, documentPath } from "@/lib/documents/paths";
+import { documentLabel } from "@/lib/documents/paths";
+import { listedDocument } from "@/lib/invoices/owed";
+import { calendarDate } from "@/lib/contact/last-contact";
+import { APP_TIME_ZONE } from "@/lib/time-zone";
 import { createEstimate } from "@/app/documents/actions";
 import { SentDocuments } from "@/components/sent-documents";
+import { DocumentRow } from "@/components/document-row";
 
 export default async function JobDetailPage({
   params,
@@ -43,7 +44,9 @@ export default async function JobDetailPage({
         .order("created_at", { ascending: false }),
       supabase
         .from("invoices")
-        .select("id, document_type, number, status, invoice_date")
+        .select(
+          "id, document_type, number, title, status, invoice_date, due_date, tax_rate, invoice_line_items(qty, unit_price, discount_pct), payments(amount)"
+        )
         .eq("job_id", id)
         .order("document_type")
         .order("invoice_number"),
@@ -55,6 +58,7 @@ export default async function JobDetailPage({
     ]);
   if (documentsError) throw new Error(documentsError.message);
   if (pdfsError) throw new Error(pdfsError.message);
+  const today = calendarDate(new Date(), APP_TIME_ZONE);
 
   return (
     <div>
@@ -107,12 +111,14 @@ export default async function JobDetailPage({
             {documents.length > 0 ? (
               <CardRows>
                 {documents.map((d) => (
-                  <CardRow key={d.id}>
-                    <Link href={documentPath(d.document_type, d.id)} className={cn(tapLinkClasses, "text-primary hover:underline")}>
-                      {documentLabel(d.document_type)} {invoiceNumberLabel(d.number)}
-                    </Link>
-                    <StatusBadge status={d.status} />
-                  </CardRow>
+                  <DocumentRow
+                    key={d.id}
+                    id={d.id}
+                    type={d.document_type}
+                    number={d.number}
+                    title={d.title ? `${documentLabel(d.document_type)} · ${d.title}` : documentLabel(d.document_type)}
+                    listed={listedDocument(d, today)}
+                  />
                 ))}
               </CardRows>
             ) : (

@@ -107,10 +107,10 @@ export function formatDaysAgo(days: number | null): string {
   return `${days} days ago`;
 }
 
+/** "Dec 14, 2026": the app's one date format (Phase 8e). */
 export function formatContactDate(instant: Date | string, timeZone: string): string {
   return new Date(instant).toLocaleDateString("en-US", {
     timeZone,
-    weekday: "short",
     month: "short",
     day: "numeric",
     year: "numeric",

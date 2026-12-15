@@ -18,7 +18,8 @@ Work follows a phased change brief (kept outside this repo). Phases 1–8 are do
 | 6b | Maintenance contracts as PDFs, one pattern for documents | Done |
 | 7 | Auto-drafted monthly maintenance invoices | Done |
 | 8 | UI revamp | Done |
-| 8d | Company colour, client search, dashboard | In progress |
+| 8d | Company colour, client search, dashboard | Done |
+| 8e | Refined look: sidebar in the company colour, clearer pages, amounts and overdue on invoices | In progress |
 | 9 | Online hosting on Netlify, with login and backups | Planned |
 | 10 | Emailing documents | Planned |
 | Later | Moving to AWS or GCP | Possible |
@@ -28,16 +29,18 @@ There is **no login yet** (it comes with Phase 9), so only run the app where you
 ## What it does (as of Phase 7)
 
 **Dashboard** (`/`)
-- **Next visits:** the planned visits of active agreements for the next 7 days, after any past ones not yet marked done or skipped.
-- **Unpaid invoices:** what is still owed after payments, overdue ones first (drafts, void and uncollectible ones aren't counted).
+- **Today:** the planned visits of active agreements for today, at the top.
+- **Not marked yet:** past visits not yet marked done or skipped. **Coming up:** the planned visits of the next 6 days.
+- **Unpaid invoices:** what is still owed after payments and how much of it is overdue, overdue ones first (drafts, void and uncollectible ones aren't counted).
 - **Due for contact:** leads and active clients whose last contact is yellow or red, longest ago first. Clients never contacted aren't listed.
-- Counts of active clients, active projects (not completed, invoiced or archived) and unpaid invoices, under the title.
+- Every row is one link: a visit opens its agreement (where it is marked done or skipped), an invoice opens the invoice.
+- Counts of active clients and active projects (not completed, invoiced or archived), under the title.
 
 **Clients** (`/clients`)
 - **Search** by part of a name, phone number (any format), email or property address; it works with the status and agreement filters and stays in the page's address.
 - Statuses: Lead, Active client, Declined, Past client, with filter chips and sorting by name or Last contact.
 - Last Contact: the newest note date per client, coloured green, yellow or red for Leads and Active Clients (thresholds on `/settings`).
-- Client page: properties, maintenance agreements, projects, estimates, invoices, saved PDFs and the activity log.
+- Client page: the amount the client owes (and since when it is overdue) at the top, then maintenance agreements, projects, estimates and invoices (with their amounts, dates and status), saved PDFs, properties and the activity log.
 - Edit a client. **Delete** a client with everything under them (properties, projects, estimates, notes, agreements), behind a confirmation that lists what goes. Blocked if the client has any invoice, or an estimate with a deposit: set them to Past client instead (if draft invoices are all that block it, delete them first).
 
 **Properties**: added on the client page; **edit** (address, site instructions) and **delete**, which is blocked while a project or agreement uses the property.
@@ -73,9 +76,11 @@ There is **no login yet** (it comes with Phase 9), so only run the app where you
 - **Numbering:** an invoice for a project takes its number (P1087, then P1087-2, P1087-3); an invoice with no project is a maintenance invoice: a **draft** until it is finalised, when it gets the next **M number** (M11001). Invoices from before Phase 5 keep their plain number (#12). An invoice's client and project can't change once it exists, so its number never does.
 - Line items with date, action, quantity, unit price and discount; totals with tax, rounded to cents. **Payments** (date, amount, method, note) are subtracted from the amount due.
 - **Edit** the details (title, summary, dates, tax rate, payment method, message) and the lines (inline, saved as you go), with validation. Changing the invoice date moves the due date with it, unless the due date was set by hand (the same for an estimate's good-until date).
+- The list shows what is owed and overdue at the top, then each invoice's client, date, due date, total and what is still due (stacked rows on a phone).
+- **Overdue:** an unpaid invoice past its due date that payments don't cover. It says Overdue on the Invoices list, the invoice page, the client and project pages and the dashboard (one rule: `lib/invoices/owed.ts`).
 - Finalised invoices are **never deleted**. Mark Paid or Unpaid; **Void** (final: the invoice is locked) or mark **Uncollectible** (can still be marked paid later), each with a reason and a date.
 **Monthly maintenance invoices**
-- **Draft maintenance invoices** on the Invoices page makes one draft per client for a month (last month unless you pick another; not a future one): each flat-monthly agreement's charge, each visit marked done on a per-visit agreement, and each extra dated in that month up to today.
+- **Draft maintenance invoices** (under **Monthly maintenance** on the Invoices page) makes one draft per client for a month (last month unless you pick another; not a future one): each flat-monthly agreement's charge, each visit marked done on a per-visit agreement, and each extra dated in that month up to today.
 - A flat-monthly agreement charges for its first billing months, counted from the start month, and for no month after the one it was ended in.
 - Nothing is billed twice: running it again only adds what isn't billed yet, and something logged afterwards joins the open draft.
 - A **draft** has no number and can't be downloaded, saved as sent or paid. It can be edited or deleted; a billed line can't be removed from it (set its price to 0 to waive it).
@@ -89,7 +94,7 @@ There is **no login yet** (it comes with Phase 9), so only run the app where you
 **Settings** (`/settings`)
 - **Company:** name, address, phone, email, sender email and payment instructions. The name shows in the menu (down the side on a laptop, behind a Menu button on a phone) and the browser tab title.
 - **Logo:** PNG, JPEG or WebP up to 2 MB, stored in a private Supabase Storage bucket and shown in that menu.
-- **Company colour:** one colour for buttons, links and the current menu item, and on estimates, invoices and contracts. A colour too pale for white text is refused; hover and link shades are worked out from it. Saved PDFs keep the colour they were made with.
+- **Company colour:** one colour for buttons, links, the current menu item and the focus ring, and on estimates, invoices and contracts. A colour too pale for white text is refused; hover and link shades, the dark menu and the pale panel at the top of some pages are worked out from it. Saved PDFs keep the colour they were made with.
 - **Documents and numbering:** default tax rate, estimate valid days, invoice due days, and the next P and M numbers (which can't go back to a number already used).
 - **Standard wording** for estimates and the invoice message, and **contract wording**, copied to each new document.
 - Last Contact colour thresholds, and the lists of service types, service tasks and extras.

@@ -7,6 +7,7 @@ import { tracksLastContact } from "@/lib/clients/status";
 import { addDays } from "@/lib/agreements/schedule";
 import { documentTotals, roundCents } from "@/lib/documents/totals";
 import type { LineItemInput } from "@/lib/invoices/calc";
+import { isOverdue, isPaidInFull } from "@/lib/invoices/owed";
 
 /** "Next visits" is this many days, today included. */
 const NEXT_VISIT_DAYS = 7;
@@ -51,9 +52,10 @@ export function unpaidSummary<T extends UnpaidInvoice>(invoices: readonly T[], t
   const list = invoices
     .map((invoice) => {
       const { amountDue } = documentTotals({ lines: invoice.lines, taxRate: invoice.tax_rate, payments: invoice.payments });
-      // With no payments, nothing due means an invoice not filled in yet.
-      const paidInFull = amountDue <= 0 && invoice.payments.length > 0;
-      const overdue = !paidInFull && invoice.due_date !== null && invoice.due_date < today;
+      const paymentCount = invoice.payments.length;
+      const paidInFull = isPaidInFull(amountDue, paymentCount);
+      // Only unpaid invoices are passed in (see load.ts).
+      const overdue = isOverdue({ status: "unpaid", due_date: invoice.due_date, amountDue, paymentCount }, today);
       return { ...invoice, amountDue, paidInFull, overdue };
     })
     .sort(

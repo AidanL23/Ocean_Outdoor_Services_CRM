@@ -54,3 +54,30 @@ describe("accentShades", () => {
     expect(contrast(tint, "#000000")).toBeGreaterThan(7);
   });
 });
+
+describe("accentShades: sidebar and lead panel (Phase 8e)", () => {
+  it.each([DEFAULT_ACCENT, ROBBIE, "#047857", "#9a3412", "#767676", "#000000"])(
+    "gives %s a sidebar its white and pale menu text reads on",
+    (hex) => {
+      const { sidebar } = accentShades(hex);
+      expect(contrast(sidebar, "#ffffff")).toBeGreaterThanOrEqual(14);
+      // The menu's other links are pale grey-blue, not white.
+      expect(contrast(sidebar, "#d5dbea")).toBeGreaterThanOrEqual(7);
+    }
+  );
+
+  it("keeps the sidebar a shade of the colour, not plain black", () => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(accentShades(ROBBIE).sidebar.slice(i, i + 2), 16));
+    expect(b).toBeGreaterThan(r);
+    expect(b).toBeGreaterThan(g);
+  });
+
+  it.each([DEFAULT_ACCENT, ROBBIE, "#767676", "#000000"])("gives %s a lead panel dark text and links read on", (hex) => {
+    const { panel, panelEdge, link } = accentShades(hex);
+    expect(contrast(panel, "#0f172a")).toBeGreaterThan(14);
+    expect(contrast(panel, "#475569")).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(link, panel)).toBeGreaterThanOrEqual(4.5);
+    // The border is darker than the panel, so the panel stands out on the grey page.
+    expect(contrast(panelEdge, "#ffffff")).toBeGreaterThan(contrast(panel, "#ffffff"));
+  });
+});
